@@ -45,6 +45,17 @@ function baseSources(): Array<SourceDefinition & { topicPlan: Array<Partial<Sour
       topicPlan: [{}] // one pass fetches all active FOAs (no keyword/pagination needed)
     },
     {
+      id: "arc-australia",
+      name: "Australian Research Council (ARC grants, AU/Oceania)",
+      adapter: "arcAustralia",
+      url: "https://dataportal.arc.gov.au/NCGP/API/grants",
+      country: "AU", language: "en", grantType: "state",
+      categories: ["research"],
+      enabled: true, requiresVerification: false,
+      limit: 100,
+      topicPlan: [{}] // one pass fetches Active grants
+    },
+    {
       id: "uk-gtr",
       name: "UK Gateway to Research (UKRI grants)",
       adapter: "ukGtr",

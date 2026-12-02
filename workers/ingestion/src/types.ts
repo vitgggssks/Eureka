@@ -6,7 +6,7 @@ export type SourceType = "api" | "rss" | "html" | "pdf";
 export interface SourceDefinition {
   id: string;
   name: string;
-  adapter: "nihReporter" | "grantsGov" | "rss" | "html" | "ukGtr" | "openAire" | "nihGuide";
+  adapter: "nihReporter" | "grantsGov" | "rss" | "html" | "ukGtr" | "openAire" | "nihGuide" | "arcAustralia";
   url: string;
   country: string;          // primary country code of the source
   language: string;
