@@ -7,3 +7,6 @@ dist/
 .DS_Store
 coverage/
 tmp/
+
+.pglite-data
+**/.pglite-data/
