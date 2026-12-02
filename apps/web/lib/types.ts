@@ -81,6 +81,7 @@ export interface User {
   createdAt: string;
   emailVerified: boolean;
   mfaEnabled: boolean;
+  isGuest?: boolean;   // auto-provisioned anonymous demo session (no registration)
 }
 
 export interface Organization {

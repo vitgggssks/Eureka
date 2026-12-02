@@ -10,12 +10,21 @@ export function SaveButton({ grantId, initialSaved }: { grantId: string; initial
   async function toggle() {
     setBusy(true);
     try {
-      const r = await fetch("/api/v1/saved", {
+      let r = await fetch("/api/v1/saved", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ grantId })
       });
-      if (r.status === 401) { router.push("/login?next=" + encodeURIComponent(location.pathname)); return; }
+      if (r.status === 401) {
+        // Free demo mode: bootstrap an anonymous session, then retry — no registration.
+        await fetch("/api/v1/auth/guest", { method: "POST" });
+        r = await fetch("/api/v1/saved", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ grantId })
+        });
+      }
+      if (!r.ok) return;
       const d = await r.json();
       setSaved(!!d.saved);
       router.refresh();

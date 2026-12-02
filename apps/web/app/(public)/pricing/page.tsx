@@ -10,6 +10,9 @@ export default async function PricingPage() {
   return (
     <div className="shell py-10">
       <h1 className="h-section">Plans & Pricing</h1>
+      <div className="card card-pad bg-brand-soft border-blue-200 mb-6 text-sm">
+        <strong>🎓 Basic demo mode is free — forever, and without registration.</strong> Catalog search, AI Grant Matching, saved grants, application tracker, AI Grant Writer and the budget generator are available instantly in free demo mode. Paid plans add team seats, higher limits, B2B API and white label.
+      </div>
       <p className="sub-section mb-8">Monthly or annual billing. Free trial on paid plans, promo codes at checkout, upgrade/downgrade any time. Enterprise pricing is custom.</p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {db.plans.filter((p) => p.priceMonthly >= 0).map((p) => (

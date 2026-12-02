@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { User, UserRole } from "./types";
-import { findUserByEmail, findUserById } from "./store";
+import { ensureGuestById, findUserByEmail, findUserById } from "./store";
 import { verifyPassword } from "./util";
 
 const SECRET = process.env.AUTH_SECRET || "grantworld-dev-secret-change-me-in-production";
@@ -58,7 +58,13 @@ export function getSession(): Session | null {
 
 export function getUser(): User | null {
   const s = getSession();
-  return s ? findUserById(s.uid) || null : null;
+  if (!s) return null;
+  const user = findUserById(s.uid);
+  if (user) return user;
+  // In-memory serverless mode: signed guest sessions survive instance
+  // hand-offs by deterministically re-materializing the guest record.
+  if (s.email.endsWith("@demo.local")) return ensureGuestById(s.uid, s.email);
+  return null;
 }
 
 /** For server components: returns the user or redirects to /login.

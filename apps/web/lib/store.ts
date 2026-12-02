@@ -325,6 +325,47 @@ export function createUser(email: string, name: string, password: string, role: 
   return user;
 }
 
+/** Free anonymous demo session — no registration form, no email.
+ *  The guest gets the full basic toolkit instantly; a real account
+ *  can be created later to keep data across devices. */
+export function createGuestUser(): User {
+  const id = newId("gst");
+  const user: User = {
+    id,
+    email: `guest_${id.slice(4)}@demo.local`,
+    name: "Guest",
+    role: "user",
+    passwordHash: hashPassword(cryptoRand(24)), // unusable random password
+    createdAt: nowIso(),
+    emailVerified: false,
+    mfaEnabled: false,
+    isGuest: true
+  };
+  db.users.push(user);
+  save("users", user);
+  audit("guest-session", "guest.start", user.id, "anonymous demo session");
+  return user;
+}
+
+/** Serverless in-memory mode: a valid signed session may arrive at an
+ *  instance that has never seen this guest (cold start / different lambda).
+ *  Guest identity is deterministic (id + @demo.local email from the signed
+ *  token), so the user record is recreated on demand — no redirect loops,
+ *  no privilege escalation (token is HMAC-signed; email is part of it).
+ *  With DATABASE_URL set, users persist in Postgres and this never fires. */
+export function ensureGuestById(id: string, email: string): User {
+  const existing = db.users.find((u) => u.id === id);
+  if (existing) return existing;
+  const user: User = {
+    id, email, name: "Guest", role: "user",
+    passwordHash: hashPassword(cryptoRand(24)),
+    createdAt: nowIso(), emailVerified: false, mfaEnabled: false, isGuest: true
+  };
+  db.users.push(user);
+  save("users", user);
+  return user;
+}
+
 export function getOrgByUser(userId: string): Organization | undefined {
   return db.orgs.find((o) => o.ownerUserId === userId);
 }

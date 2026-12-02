@@ -59,7 +59,8 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <Link href="/login" className="btn btn-ghost btn-sm">{t.nav.login}</Link>
+              <Link href="/dashboard" className="btn btn-ghost btn-sm" title="Free demo mode — no registration required">🎓 Free demo</Link>
+              <Link href="/login" className="btn btn-ghost btn-sm hidden sm:inline-flex">{t.nav.login}</Link>
               <Link href="/register" className="btn btn-primary btn-sm">{t.nav.register}</Link>
             </>
           )}

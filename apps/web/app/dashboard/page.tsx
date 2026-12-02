@@ -19,6 +19,15 @@ export default async function DashboardHome() {
 
   return (
     <div className="space-y-6">
+      {user.isGuest && (
+        <div className="card card-pad bg-brand-soft border-blue-200 flex items-start justify-between gap-4 flex-wrap">
+          <div className="text-sm">
+            <div className="font-semibold text-ink">🎓 Free demo mode — no registration needed</div>
+            <p className="text-muted mt-1">You have full access to the basic toolkit: catalog, AI matching, saved grants, application tracker, AI Grant Writer and budget generator. Create a free account to keep your data across devices and browsers.</p>
+          </div>
+          <Link href="/register" className="btn btn-primary btn-sm shrink-0">Create free account</Link>
+        </div>
+      )}
       <div>
         <h1 className="text-xl font-bold text-ink">Welcome back, {user.name} 👋</h1>
         <p className="text-sm text-muted mt-1">Plan: <strong>{plan?.name}</strong> · AI credits left this month: {plan && plan.aiCredits >= 0 ? plan.aiCredits : "unlimited"} · <Link className="link" href="/dashboard/billing">manage</Link></p>

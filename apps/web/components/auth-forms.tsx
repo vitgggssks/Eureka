@@ -36,7 +36,8 @@ export function LoginForm() {
   return (
     <div className="shell py-14 max-w-md">
       <h1 className="h-section mb-1">Log in</h1>
-      <p className="text-muted text-sm mb-6">Welcome back to GrantWorld.</p>
+      <p className="text-muted text-sm mb-2">Welcome back to GrantWorld.</p>
+      <p className="text-xs text-muted mb-6">Login is optional — basic tools work in <a className="link" href="/dashboard">free demo mode without registration</a>.</p>
       <form onSubmit={submit} className="card card-pad space-y-4">
         <div>
           <label className="label">Email</label>

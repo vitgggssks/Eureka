@@ -119,10 +119,11 @@ export default async function HomePage() {
       <section className="shell section pt-0">
         <div className="card card-pad text-center bg-surface border-brand/30">
           <h3 className="h-section">Start finding funding today</h3>
-          <p className="sub-section mx-auto">Free plan includes catalog search, 10 saved grants and deadline reminders. Upgrade any time.</p>
+          <p className="sub-section mx-auto">Basic plan is <strong>free</strong> — and you can try it <strong>right now without registration</strong>: catalog search, AI matching, grant writer and budget tools open instantly in demo mode.</p>
           <div className="flex gap-3 justify-center mt-6 flex-wrap">
-            <Link href="/register" className="btn btn-primary btn-lg">Create free account</Link>
-            <Link href="/pricing" className="btn btn-outline btn-lg">Compare plans</Link>
+            <Link href="/dashboard" className="btn btn-primary btn-lg">🎓 Try free — no registration</Link>
+            <Link href="/dashboard/matching" className="btn btn-outline btn-lg">AI Grant Matching</Link>
+            <Link href="/pricing" className="btn btn-ghost btn-lg">Compare plans</Link>
           </div>
         </div>
       </section>

@@ -63,7 +63,7 @@ npm install
 npm run dev   # http://localhost:3000 — in-process demo store, no DB needed
 ```
 
-**Demo accounts:** `admin@grantworld.io / admin123` · `demo@grantworld.io / demo1234` · `donor@grantworld.io / donor1234`
+**Try without registration:** open `/dashboard` — a free anonymous demo session is provisioned automatically (full basic toolkit, no forms). **Demo accounts** for role testing: `admin@grantworld.io / admin123` · `demo@grantworld.io / demo1234` · `donor@grantworld.io / donor1234`
 
 ### Environment variables
 

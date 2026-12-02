@@ -1,6 +1,6 @@
-import { requireUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUser } from "@/lib/auth";
 import { DashboardShell, NavItem } from "@/components/dashboard-shell";
-import { dbReady } from "@/lib/store";
 
 export const metadata = { title: "User Dashboard" };
 
@@ -22,11 +22,14 @@ const NAV: NavItem[] = [
 ];
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  await dbReady;
-  const user = requireUser();
-  
+  let user = getUser();
+  if (!user) {
+    // FREE DEMO MODE: transparently provision an anonymous guest session —
+    // no registration form, the visitor lands back here with full basic access.
+    redirect("/api/v1/auth/guest-start?next=%2Fdashboard");
+  }
   return (
-    <DashboardShell nav={NAV} title="User Dashboard" user={{ name: user.name, email: user.email, role: user.role }}>
+    <DashboardShell nav={NAV} title={user.isGuest ? "Free Demo Mode" : "User Dashboard"} user={{ name: user.name, email: user.email, role: user.role }}>
       {children}
     </DashboardShell>
   );
