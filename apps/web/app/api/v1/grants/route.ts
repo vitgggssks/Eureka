@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
     minAmount: num("minAmount"),
     maxAmount: num("maxAmount"),
     openOnly: p.get("open") === "1",
+    all: p.get("all") === "1", // bypass active-applyable filter (full published index)
     rolling: p.get("rolling") === "1",
     deadlineBefore: p.get("deadlineBefore") || undefined,
     sort: (p.get("sort") as SearchOpts["sort"]) || undefined,

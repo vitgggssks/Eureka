@@ -175,6 +175,7 @@ export interface SearchOpts {
   maxAmount?: number;
   rolling?: boolean;
   openOnly?: boolean;        // deadline in future or rolling
+  all?: boolean;             // bypass active-applyable filter: show full published index
   deadlineBefore?: string;
   sort?: "relevance" | "deadline" | "newest" | "amount_desc";
   page?: number;
@@ -200,13 +201,26 @@ function isPublished(gr: GrantProgram): boolean {
   return gr.status === "published";
 }
 
+/** A grant is "active-applyable" when a user can submit an application for it right now:
+ *  - it is a real open call (NOT an awarded project record / award_record), and
+ *  - it is rolling OR its deadline has not passed (deadline >= today).
+ *  Expired calls and awarded-project records are excluded from the public catalog. */
+function isActiveApplyable(gr: GrantProgram): boolean {
+  if (!isPublished(gr)) return false;
+  if (gr.funding_format === "award_record") return false; // already awarded — cannot apply
+  const today = todayIso();
+  if (gr.is_rolling) return true;
+  return gr.deadline_at !== null && gr.deadline_at >= today;
+}
+
 export function searchGrants(opts: SearchOpts): { items: GrantProgram[]; total: number; page: number; pages: number } {
   const page = Math.max(1, opts.page || 1);
   const limit = Math.min(200, Math.max(1, opts.limit || 12));
   const kw = tokens(opts.q || "");
   const today = todayIso();
 
-  let list = db.grants.filter(isPublished);
+  let list = db.grants.filter(isActiveApplyable); // default: only active, applyable grants (excludes expired + award_record)
+  if (opts.all) list = db.grants.filter(isPublished); // explicit bypass: full published index
 
   if (opts.country) list = list.filter((gr) => gr.countries.includes(opts.country!) || gr.countries.includes("*"));
   if (opts.type) list = list.filter((gr) => gr.grant_type === opts.type);
@@ -262,15 +276,15 @@ export function incrementClick(slug: string): void {
 }
 
 export function popularGrants(n = 6): GrantProgram[] {
-  return [...db.grants].filter(isPublished).sort((a, b) => (db.views[b.id] || 0) - (db.views[a.id] || 0)).slice(0, n);
+  return [...db.grants].filter(isActiveApplyable).sort((a, b) => (db.views[b.id] || 0) - (db.views[a.id] || 0)).slice(0, n);
 }
 
 export function recentGrants(n = 6): GrantProgram[] {
-  return searchGrants({ sort: "newest", limit: n }).items;
+  return searchGrants({ sort: "newest", limit: n }).items; // default → active-applyable only
 }
 
 export function closingSoon(n = 6): GrantProgram[] {
-  return searchGrants({ sort: "deadline", openOnly: true, limit: n }).items;
+  return searchGrants({ sort: "deadline", openOnly: true, limit: n }).items; // active-applyable only
 }
 
 export interface PlatformStats {
@@ -283,9 +297,11 @@ export interface PlatformStats {
   demoRecords: number;
   byType: Record<string, number>;
   fundingKnown: number;   // count of records with at least one known funding bound
-  fundingTotalUsd: number; // aggregate funding volume across the index (USD-approx, FX below)
-  fundingOpenUsd: number;  // aggregate ceiling of calls OPEN for applications right now (USD-approx)
+  fundingTotalUsd: number; // aggregate funding volume across the whole index (USD-approx, FX below)
+  fundingAttractableUsd: number; // SINGLE headline sum: total that can be attracted by applying to every active, applyable grant (USD-approx)
+  fundingOpenUsd: number;  // aggregate ceiling of open calls (USD-approx) — same set as attractable
   openCalls: number;       // count of open-for-application calls with a published amount
+  activeApplyable: number; // count of active grants a user can apply to right now
   deadlines30: number;
 }
 
@@ -301,10 +317,13 @@ export function platformStats(): PlatformStats {
   const today = todayIso();
   const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const published = db.grants.filter(isPublished);
+  // Whole-index funding volume (includes awarded project records) — internal/analytics only.
   const fundingTotalUsd = published.reduce((sum, gr) => sum + bestAmountUsd(gr), 0);
-  const openFunded = published.filter(
-    (gr) => gr.funding_format !== "award_record" && (gr.is_rolling || (gr.deadline_at !== null && gr.deadline_at >= today)) && bestAmountUsd(gr) > 0
-  );
+  // Active, applyable grants: real open calls whose deadline has not passed (excludes award_record + expired).
+  const active = published.filter(isActiveApplyable);
+  // SINGLE headline sum: total attractable by applying to every active grant.
+  const fundingAttractableUsd = active.reduce((sum, gr) => sum + bestAmountUsd(gr), 0);
+  const openFunded = active.filter((gr) => bestAmountUsd(gr) > 0);
   const fundingOpenUsd = openFunded.reduce((sum, gr) => sum + bestAmountUsd(gr), 0);
   return {
     programs: published.length,
@@ -320,9 +339,11 @@ export function platformStats(): PlatformStats {
     }, {} as Record<string, number>),
     fundingKnown: published.filter((gr) => gr.funding_min !== null || gr.funding_max !== null).length,
     fundingTotalUsd: Math.round(fundingTotalUsd),
+    fundingAttractableUsd: Math.round(fundingAttractableUsd),
     fundingOpenUsd: Math.round(fundingOpenUsd),
     openCalls: openFunded.length,
-    deadlines30: published.filter((gr) => gr.deadline_at && gr.deadline_at >= today && gr.deadline_at <= in30).length
+    activeApplyable: active.length,
+    deadlines30: active.filter((gr) => gr.deadline_at && gr.deadline_at >= today && gr.deadline_at <= in30).length
   };
 }
 

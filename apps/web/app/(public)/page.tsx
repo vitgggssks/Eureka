@@ -2,8 +2,8 @@ import Link from "next/link";
 import { db, platformStats, recentGrants, closingSoon, popularGrants } from "@/lib/store";
 import { HeroSearch } from "@/components/hero-search";
 import { GrantCard } from "@/components/grant-card";
-import { SectionTitle, Stat, DemoBadge } from "@/components/ui";
-import { countryName } from "@/lib/format";
+import { SectionTitle, Stat } from "@/components/ui";
+import { countryName, fmtMoneyCompact } from "@/lib/format";
 import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -35,8 +35,16 @@ export default async function HomePage() {
           <div className="mt-8">
             <HeroSearch countries={db.countries.filter((c) => c.code !== "*")} />
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
-            <Stat value={stats.programs} label="programs indexed" hint={`${stats.realRecords} ingested · ${stats.demoRecords} demo`} />
+          <div className="card card-pad border-brand/40 bg-brand-soft mt-8">
+            <div className="text-xs font-semibold uppercase tracking-wide text-brand mb-1">💰 Total funding you can attract right now</div>
+            <div className="text-3xl lg:text-5xl font-bold text-ink">{fmtMoneyCompact(stats.fundingAttractableUsd, "USD")}</div>
+            <div className="text-xs text-muted mt-1">
+              Combined ceiling across all {stats.activeApplyable} active grants you can apply to today — rolling deadlines or deadlines in the future.
+              Only current, open-for-application grants are counted; expired and already-awarded grants are excluded. (USD-approx: EUR ×1.09, GBP ×1.27)
+            </div>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+            <Stat value={stats.activeApplyable} label="grants open now" hint={`${stats.realRecords} real records in index · apply today`} />
             <Stat value={`${stats.countries}+`} label="countries & regions" />
             <Stat value={stats.categories} label="funding categories" />
             <Stat value={stats.sources} label="data sources" hint={`${stats.sourcesActive} active`} />
@@ -68,7 +76,7 @@ export default async function HomePage() {
 
       {/* RECENT */}
       <section className="shell section pt-0">
-        <SectionTitle title="Recently published" sub="Latest programs in the index. Records marked Demo are sample data." action={<Link className="btn btn-outline btn-sm" href="/grants">Global catalog</Link>} />
+        <SectionTitle title="Recently published" sub="Latest programs in the index — all records come from live public sources." action={<Link className="btn btn-outline btn-sm" href="/grants">Global catalog</Link>} />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {recent.map((gr) => <GrantCard key={gr.id} grant={gr} categories={db.categories} />)}
         </div>
@@ -95,7 +103,7 @@ export default async function HomePage() {
               <Link key={gr.id} href={`/grants/${gr.slug}`} className="card card-pad flex items-center gap-4 hover:border-brand transition-colors">
                 <div className="text-lg font-bold text-brand w-6">{i + 1}</div>
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-sm text-ink truncate">{gr.title} {gr.is_demo && <DemoBadge />}</div>
+                  <div className="font-medium text-sm text-ink truncate">{gr.title}</div>
                   <div className="text-xs text-muted">{gr.countries.map(countryName).join(", ")}</div>
                 </div>
               </Link>
