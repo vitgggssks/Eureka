@@ -201,7 +201,7 @@ function isPublished(gr: GrantProgram): boolean {
 
 export function searchGrants(opts: SearchOpts): { items: GrantProgram[]; total: number; page: number; pages: number } {
   const page = Math.max(1, opts.page || 1);
-  const limit = Math.min(60, Math.max(1, opts.limit || 12));
+  const limit = Math.min(200, Math.max(1, opts.limit || 12));
   const kw = tokens(opts.q || "");
   const today = todayIso();
 
