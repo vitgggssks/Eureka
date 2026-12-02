@@ -79,6 +79,21 @@ function baseSources(): Array<SourceDefinition & { topicPlan: Array<Partial<Sour
       enabled: true, requiresVerification: false,
       limit: 10,
       topicPlan: TOPICS.map((keyword, i) => ({ keyword, page: (i % 3) + 1 }))
+    },
+    {
+      id: "grants-gov",
+      name: "Grants.gov (US federal funding opportunities, keyless)",
+      adapter: "grantsGov",
+      url: "https://api.grants.gov/v1/api/search2",
+      country: "US", language: "en", grantType: "state",
+      categories: ["state-public"],
+      enabled: true, requiresVerification: false,
+      limit: 50,
+      topicPlan: [
+        { offset: 0 }, { offset: 50 }, { offset: 100 }, { offset: 150 },
+        { offset: 200 }, { offset: 250 }, { offset: 300 }, { offset: 350 },
+        { offset: 400 }, { offset: 450 }
+      ]
     }
   ];
 }
