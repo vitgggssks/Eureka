@@ -15,7 +15,6 @@ import {
   Country, GrantCategory, GrantProgram, GrantVersion, MatchResult, Organization, Payment, Plan,
   SavedGrant, SourceConfig, Subscription, Tenant, User
 } from "./types";
-import { demoGrants } from "./seed/grants";
 import { ingestedBaseline } from "./seed/ingested";
 import {
   agents, apiKeysSeed, categories, countries, orgsSeed, paymentsSeed, plans, sources,
@@ -48,7 +47,7 @@ export interface DB {
 
 function createDb(): DB {
   return {
-    grants: [...ingestedBaseline, ...demoGrants],
+    grants: [...ingestedBaseline],
     countries,
     categories,
     users: usersSeed.map((u) => ({
@@ -113,12 +112,14 @@ export const dbReady: Promise<void> = (async () => {
     }
     for (const col of PERSISTED_COLS) {
       const incoming = byCol.get(col) as Array<{ id: string }> | undefined;
-      if (!incoming) continue;
       const target = db[col as keyof DB] as unknown as Array<{ id: string }>;
-      if (incoming.length > 0) {
+      if (incoming && incoming.length > 0) {
         target.length = 0;
         for (const item of incoming) target.push(item);
       } else {
+        // Fresh (empty) database — seed the in-memory baseline into PG so
+        // data persists across cold starts. Skipping this left a brand-new
+        // Neon project with an empty gw_docs.
         for (const item of target) await pgSave(col, item.id, item);
       }
     }
@@ -282,13 +283,29 @@ export interface PlatformStats {
   demoRecords: number;
   byType: Record<string, number>;
   fundingKnown: number;   // count of records with at least one known funding bound
+  fundingTotalUsd: number; // aggregate funding volume across the index (USD-approx, FX below)
+  fundingOpenUsd: number;  // aggregate ceiling of calls OPEN for applications right now (USD-approx)
+  openCalls: number;       // count of open-for-application calls with a published amount
   deadlines30: number;
+}
+
+/** Approximate FX to USD for aggregate display only (single rates, not live market). */
+export const FX_TO_USD: Record<string, number> = { USD: 1, EUR: 1.09, GBP: 1.27 };
+
+function bestAmountUsd(gr: GrantProgram): number {
+  const amt = (gr.funding_max && gr.funding_max > 0 ? gr.funding_max : gr.funding_min && gr.funding_min > 0 ? gr.funding_min : 0);
+  return amt > 0 ? amt * (FX_TO_USD[(gr.currency || "USD").toUpperCase()] ?? 1) : 0;
 }
 
 export function platformStats(): PlatformStats {
   const today = todayIso();
   const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const published = db.grants.filter(isPublished);
+  const fundingTotalUsd = published.reduce((sum, gr) => sum + bestAmountUsd(gr), 0);
+  const openFunded = published.filter(
+    (gr) => gr.funding_format !== "award_record" && (gr.is_rolling || (gr.deadline_at !== null && gr.deadline_at >= today)) && bestAmountUsd(gr) > 0
+  );
+  const fundingOpenUsd = openFunded.reduce((sum, gr) => sum + bestAmountUsd(gr), 0);
   return {
     programs: published.length,
     countries: new Set(published.flatMap((gr) => gr.countries)).size,
@@ -302,6 +319,9 @@ export function platformStats(): PlatformStats {
       return acc;
     }, {} as Record<string, number>),
     fundingKnown: published.filter((gr) => gr.funding_min !== null || gr.funding_max !== null).length,
+    fundingTotalUsd: Math.round(fundingTotalUsd),
+    fundingOpenUsd: Math.round(fundingOpenUsd),
+    openCalls: openFunded.length,
     deadlines30: published.filter((gr) => gr.deadline_at && gr.deadline_at >= today && gr.deadline_at <= in30).length
   };
 }

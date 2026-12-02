@@ -39,7 +39,8 @@ export async function getPg(): Promise<PgLike> {
     connectionString: url,
     max: 5,
     ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
-    connectionTimeoutMillis: 8000
+    connectionTimeoutMillis: 15000,
+    idleTimeoutMillis: 20000
   });
   return client;
 }
