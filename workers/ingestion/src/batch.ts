@@ -34,6 +34,17 @@ function baseSources(): Array<SourceDefinition & { topicPlan: Array<Partial<Sour
       ]
     },
     {
+      id: "nih-guide",
+      name: "NIH Guide for Grants and Contracts (open FOAs)",
+      adapter: "nihGuide",
+      url: "https://vtbgfslh0k.execute-api.us-east-1.amazonaws.com/prod/data",
+      country: "US", language: "en", grantType: "state",
+      categories: ["research", "health"],
+      enabled: true, requiresVerification: false,
+      limit: 100,
+      topicPlan: [{}] // one pass fetches all active FOAs (no keyword/pagination needed)
+    },
+    {
       id: "uk-gtr",
       name: "UK Gateway to Research (UKRI grants)",
       adapter: "ukGtr",

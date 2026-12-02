@@ -1,6 +1,7 @@
 import { CrawlLog, GrantRecord, SourceDefinition } from "./types";
 import { findDuplicates } from "./dedupe";
 import { crawlNihReporter } from "./adapters/nihReporter";
+import { crawlNihGuide } from "./adapters/nihGuide";
 import { crawlGrantsGov } from "./adapters/grantsGov";
 import { crawlRss } from "./adapters/rss";
 import { crawlUkGtr } from "./adapters/ukGtR";
@@ -43,6 +44,7 @@ export async function runSource(src: SourceDefinition, target?: PublishTarget): 
     let records: GrantRecord[];
     switch (src.adapter) {
       case "nihReporter": records = await crawlNihReporter(src, logs); break;
+      case "nihGuide": records = await crawlNihGuide(src, logs); break;
       case "grantsGov": records = await crawlGrantsGov(src, logs); break;
       case "rss": records = await crawlRss(src, logs); break;
       case "ukGtr": records = await crawlUkGtr(src, logs); break;
