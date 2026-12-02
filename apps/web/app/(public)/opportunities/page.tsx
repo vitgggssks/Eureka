@@ -2,11 +2,13 @@ import Link from "next/link";
 import { db, closingSoon, recentGrants, searchGrants } from "@/lib/store";
 import { GrantCard } from "@/components/grant-card";
 import { SectionTitle, EmptyState } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Funding Opportunities" };
 
-export default function OpportunitiesPage() {
+export default async function OpportunitiesPage() {
+  await dbReady;
   const rolling = searchGrants({ rolling: true, limit: 6 });
   const soon = closingSoon(6);
   const recent = recentGrants(6);

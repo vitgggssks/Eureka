@@ -1,9 +1,11 @@
 import { db } from "@/lib/store";
 import { DataTable } from "@/components/table";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage() {
+  await dbReady;
   const users = db.users.map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, createdAt: u.createdAt, verified: u.emailVerified, mfa: u.mfaEnabled }));
   const orgs = db.orgs.map((o) => ({ id: o.id, name: o.name, legalForm: o.legalForm, countryCode: o.countryCode, employees: o.employees }));
   return (

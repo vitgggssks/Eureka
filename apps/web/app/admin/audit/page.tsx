@@ -1,10 +1,12 @@
 import { db } from "@/lib/store";
 import { DataTable } from "@/components/table";
 import { EmptyState } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AuditPage() {
+  await dbReady;
   const rows = db.audit.map((a) => ({ id: a.id, at: a.at, actor: a.actor, action: a.action, target: a.target, details: a.details }));
   return (
     <div>

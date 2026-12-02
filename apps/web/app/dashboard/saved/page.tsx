@@ -3,10 +3,12 @@ import { requireUser } from "@/lib/auth";
 import { db, listSaved } from "@/lib/store";
 import { GrantCard } from "@/components/grant-card";
 import { EmptyState } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function SavedPage() {
+  await dbReady;
   const user = requireUser();;
   const saved = listSaved(user.id).map((s) => db.grants.find((g) => g.id === s.grantId)).filter(Boolean) as typeof db.grants;
   return (

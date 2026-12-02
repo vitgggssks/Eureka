@@ -49,6 +49,12 @@ export async function crawlNihReporter(src: SourceDefinition, log: CrawlLog[]): 
   const records = items.map((p) => {
     const pi = p.principal_investigators?.[0]?.full_name;
     const agency = p.agency_ic_admin?.name;
+    // NIH returns pref_terms as string[] in most cases but occasionally as a
+    // delimited string — normalize defensively (never trust shape blindly).
+    const termsRaw: unknown = p.pref_terms ?? p.terms ?? [];
+    const terms: string[] = Array.isArray(termsRaw)
+      ? termsRaw.map(String)
+      : String(termsRaw).split(/[,;]\s*/);
     const summary = p.abstract_text ? p.abstract_text.replace(/\s+/g, " ").slice(0, 400) : agency ? `Awarded ${agency} research project${pi ? ` (PI: ${pi})` : ""}.` : null;
     return makeRecord({
       title: p.project_title?.trim() || `NIH project #${p.appl_id}`,
@@ -67,7 +73,7 @@ export async function crawlNihReporter(src: SourceDefinition, log: CrawlLog[]): 
       deadline_at: null, // award record, not an open call
       is_rolling: true,
       legal_entities: ["University", "Research organization", "Hospital"],
-      industries: (p.pref_terms || p.terms || []).slice(0, 5),
+      industries: terms.slice(0, 5),
       target_groups: ["Researchers"],
       extraction_confidence: 0.9 // structured official API → high confidence
     });

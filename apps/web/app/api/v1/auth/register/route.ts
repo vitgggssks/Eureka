@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createUser, findUserByEmail } from "@/lib/store";
 import { makeToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
+import { dbReady } from "@/lib/store";
 
 export async function POST(req: NextRequest) {
+  await dbReady;
   const { email, name, password, role } = await req.json().catch(() => ({}));
   if (!email || !password || String(password).length < 8) {
     return NextResponse.json({ error: "Email and password (min 8 chars) are required" }, { status: 400 });

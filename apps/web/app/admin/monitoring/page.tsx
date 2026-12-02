@@ -1,10 +1,12 @@
 import { db } from "@/lib/store";
 import { Stat } from "@/components/ui";
 import { DataTable } from "@/components/table";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function MonitoringPage() {
+  await dbReady;
   const uptime = Math.floor(process.uptime());
   const mem = process.memoryUsage();
   const healthy = db.sources.filter((s) => s.enabled && s.lastStatus !== "error").length;

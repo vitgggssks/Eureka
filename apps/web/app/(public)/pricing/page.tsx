@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { db } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pricing" };
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  await dbReady;
   return (
     <div className="shell py-10">
       <h1 className="h-section">Plans & Pricing</h1>

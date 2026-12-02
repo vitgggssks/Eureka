@@ -3,11 +3,13 @@ import { db, searchGrants } from "@/lib/store";
 import { GrantCard } from "@/components/grant-card";
 import { EmptyState } from "@/components/ui";
 import Link from "next/link";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Natural Language Grant Search" };
 
 export default async function SearchPage({ searchParams }: { searchParams: { q?: string } }) {
+  await dbReady;
   const q = (searchParams.q || "").trim();
   const parsed = q ? parseNaturalQuery(q) : null;
   const res = parsed ? searchGrants({ ...parsed.filters, limit: 12 }) : null;

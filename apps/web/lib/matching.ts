@@ -1,12 +1,15 @@
 import { GrantProgram, MatchResult, MatchCriterion, OrgProfileInput } from "./types";
 import { searchGrants } from "./store";
 import { fmtMoney } from "./format";
+import { TfidfIndex } from "./semantic";
 
 /* ============================================================
-   AI GRANT MATCHING — eligibility rule engine.
-   Deterministic, explainable scoring. Semantic similarity
-   (pgvector / LLM) is an enhancement layer, deliberately kept
-   separate from the legal eligibility checks below.
+   AI GRANT MATCHING — hybrid scoring.
+   Layer 1 (60%): deterministic eligibility rule engine — legal
+   checks, fully explainable (met/unmet criteria, reasons).
+   Layer 2 (40%): semantic fit — TF-IDF cosine similarity between
+   the org profile and program texts (pgvector + embeddings in
+   apps/api for production scale, same blend semantics).
    ============================================================ */
 
 const CATEGORY_INDUSTRY_MAP: Record<string, string[]> = {
@@ -50,12 +53,27 @@ function meetsAge(grant: GrantProgram, ageMonths: number | null): boolean {
 
 export function matchGrants(profile: OrgProfileInput, limit = 12): MatchResult[] {
   const { items } = searchGrants({ limit: 60, openOnly: false });
-  const results: MatchResult[] = items.map((gr) => scoreGrant(gr, profile));
+
+  /* Layer 2: semantic index over the scored corpus */
+  const index = new TfidfIndex(items.map((gr) => ({
+    id: gr.id,
+    text: [gr.title, gr.summary, gr.industries.join(" "), gr.target_groups.join(" "), gr.categories.join(" ")].join(" ")
+  })));
+  const queryText = [
+    profile.projectSummary,
+    profile.legalForm,
+    profile.industries.join(" "),
+    profile.targetGroups.join(" ")
+  ].join(" ");
+  const raw = index.search(queryText);
+  const maxSim = raw.length > 0 ? raw[0].score : 0;
+
+  const results: MatchResult[] = items.map((gr) => scoreGrant(gr, profile, maxSim > 0 ? (raw.find((x) => x.id === gr.id)?.score ?? 0) / maxSim : 0));
   results.sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.score - a.score);
   return results.slice(0, limit);
 }
 
-export function scoreGrant(gr: GrantProgram, p: OrgProfileInput): MatchResult {
+export function scoreGrant(gr: GrantProgram, p: OrgProfileInput, semanticSim = 0): MatchResult {
   const met: MatchCriterion[] = [];
   const unmet: MatchCriterion[] = [];
   const reasons: string[] = [];
@@ -159,6 +177,26 @@ export function scoreGrant(gr: GrantProgram, p: OrgProfileInput): MatchResult {
     }
   }
 
-  const pct = Math.max(0, Math.min(100, Math.round(score)));
-  return { grant: gr, score: pct, eligible, met, unmet, reasons, recommendations };
+  /* ---- blend: rules 60% + semantic 40% ---- */
+  const ruleScore = Math.max(0, Math.min(100, Math.round(score)));
+  const semanticScore = Math.round(Math.max(0, Math.min(1, semanticSim)) * 100);
+  const blended = Math.round(ruleScore * 0.6 + semanticScore * 0.4);
+  met.push({
+    code: "semantic",
+    label: "Semantic fit",
+    status: semanticScore >= 25 ? "met" : "unknown",
+    detail: `Text similarity between your profile and this program: ${semanticScore}% (normalized to the best semantic match in the catalog; TF-IDF cosine here, pgvector + embedding models in production).`
+  });
+
+  return {
+    grant: gr,
+    score: blended,
+    ruleScore,
+    semanticScore,
+    eligible,
+    met,
+    unmet,
+    reasons,
+    recommendations
+  };
 }

@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/auth";
 import { DashboardShell, NavItem } from "@/components/dashboard-shell";
+import { dbReady } from "@/lib/store";
 
 export const metadata = { title: "Partner Cabinet" };
 
@@ -12,6 +13,7 @@ const NAV: NavItem[] = [
 ];
 
 export default async function PartnerLayout({ children }: { children: React.ReactNode }) {
+  await dbReady;
   const user = requireRole("partner", "admin");
   
   return (

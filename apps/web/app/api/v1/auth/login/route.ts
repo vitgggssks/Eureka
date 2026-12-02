@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkCredentials, makeToken, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
+import { dbReady } from "@/lib/store";
 
 export async function POST(req: NextRequest) {
+  await dbReady;
   const { email, password } = await req.json().catch(() => ({ email: "", password: "" }));
   if (!email || !password) {
     return NextResponse.json({ error: "Email and password are required" }, { status: 400 });

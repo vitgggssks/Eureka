@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/v1/sources — registered ingestion sources with health status. */
 export async function GET() {
+  await dbReady;
   return NextResponse.json({ sources: db.sources.map(({ ...s }) => s) });
 }
 
 /** POST /api/v1/sources — register a new source (admin only). */
 export async function POST(req: NextRequest) {
+  await dbReady;
   const { getSession } = await import("@/lib/auth");
   const session = getSession();
   if (!session || session.role !== "admin") return NextResponse.json({ error: "Admin only" }, { status: 403 });

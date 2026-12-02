@@ -112,6 +112,10 @@ export function MatchingClient({ countries, defaults }: {
               <div className="w-36 shrink-0">
                 <div className="flex justify-between text-xs mb-1"><span className="text-muted">Match</span><span className="font-bold text-ink">{m.score}%</span></div>
                 <Progress value={m.score} />
+                <div className="flex justify-between text-[10px] text-muted mt-1">
+                  <span title="Eligibility rules layer (60% weight)">rules {m.ruleScore ?? "—"}%</span>
+                  <span title="Semantic fit layer (40% weight)">semantic {m.semanticScore ?? "—"}%</span>
+                </div>
               </div>
             </div>
             <div className="grid md:grid-cols-2 gap-4 mt-4 text-xs">

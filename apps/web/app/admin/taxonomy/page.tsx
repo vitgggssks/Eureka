@@ -1,9 +1,11 @@
 import { db } from "@/lib/store";
 import { DataTable } from "@/components/table";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function TaxonomyPage() {
+  await dbReady;
   const counts: Record<string, number> = {};
   for (const gr of db.grants) for (const c of gr.countries) counts[c] = (counts[c] || 0) + 1;
   const catCounts: Record<string, number> = {};

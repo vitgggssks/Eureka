@@ -3,10 +3,12 @@ import { requireUser } from "@/lib/auth";
 import { activeSubscription, db } from "@/lib/store";
 import { DataTable } from "@/components/table";
 import { PlanSwitcher, CancelButton } from "@/components/billing-client";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function BillingPage() {
+  await dbReady;
   const user = requireUser();;
   const sub = activeSubscription(user.id);
   const payments = db.payments.filter((p) => p.userId === user.id);

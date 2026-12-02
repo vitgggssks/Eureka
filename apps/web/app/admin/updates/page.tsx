@@ -1,10 +1,12 @@
 import { db } from "@/lib/store";
 import { DataTable } from "@/components/table";
 import { EmptyState } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function UpdatesHistoryPage() {
+  await dbReady;
   const rows = db.versions.map((v) => {
     const g = db.grants.find((x) => x.id === v.grant_id);
     return { id: v.id, at: v.at, actor: v.actor, grant: g?.title || v.grant_id, change: v.change };

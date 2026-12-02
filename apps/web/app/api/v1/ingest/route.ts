@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { IngestInput, ingestGrants } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 /**
  * POST /api/v1/ingest — ingestion pipeline endpoint.
@@ -9,6 +10,7 @@ import { IngestInput, ingestGrants } from "@/lib/store";
  * auto-published without admin verification.
  */
 export async function POST(req: NextRequest) {
+  await dbReady;
   const token = process.env.INGESTION_TOKEN;
   if (!token) {
     return NextResponse.json({ error: "Ingestion is not configured on this instance. Set INGESTION_TOKEN to enable." }, { status: 501 });

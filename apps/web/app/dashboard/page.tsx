@@ -3,10 +3,12 @@ import { requireUser } from "@/lib/auth";
 import { db, listApplications, listSaved, notificationsForUser, activeSubscription, closingSoon } from "@/lib/store";
 import { Stat, SectionTitle } from "@/components/ui";
 import { deadlineLabel } from "@/lib/format";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardHome() {
+  await dbReady;
   const user = requireUser();;
   const saved = listSaved(user.id);
   const apps = listApplications(user.id);

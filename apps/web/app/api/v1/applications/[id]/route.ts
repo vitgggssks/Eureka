@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { APPLICATION_STATUSES, deleteApplication, moveApplication } from "@/lib/store";
 import { ApplicationStatus } from "@/lib/types";
+import { dbReady } from "@/lib/store";
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+  await dbReady;
   const user = getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { status, note } = await req.json().catch(() => ({}));
@@ -16,6 +18,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+  await dbReady;
   const user = getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const ok = deleteApplication(user.id, params.id);

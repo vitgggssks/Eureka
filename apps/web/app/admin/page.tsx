@@ -2,10 +2,12 @@ import Link from "next/link";
 import { db, platformStats } from "@/lib/store";
 import { Stat, SectionTitle } from "@/components/ui";
 import { DataTable } from "@/components/table";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
+  await dbReady;
   const s = platformStats();
   const pending = db.grants.filter((g) => g.verification_status === "pending");
   const errors = db.sources.filter((x) => x.lastError);

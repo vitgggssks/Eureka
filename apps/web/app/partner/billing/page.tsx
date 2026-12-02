@@ -2,10 +2,12 @@ import { db } from "@/lib/store";
 import { requireUser } from "@/lib/auth";
 import { DataTable } from "@/components/table";
 import { Stat } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function PartnerBillingPage() {
+  await dbReady;
   const user = requireUser();;
   const donorPlan = db.plans.find((p) => p.code === "DONOR")!;
   const payments = db.payments.filter((p) => p.userId === user.id);

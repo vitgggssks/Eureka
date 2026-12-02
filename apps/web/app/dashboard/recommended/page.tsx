@@ -4,10 +4,12 @@ import { db, getOrgByUser } from "@/lib/store";
 import { matchGrants } from "@/lib/matching";
 import { GrantCard } from "@/components/grant-card";
 import { EmptyState } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function RecommendedPage() {
+  await dbReady;
   const user = requireUser();;
   const org = getOrgByUser(user.id);
   if (!org) {

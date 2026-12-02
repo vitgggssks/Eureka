@@ -21,6 +21,7 @@ import {
   subscriptionsSeed, tenants, usersSeed
 } from "./seed/base";
 import { hashPassword, newId, nowIso, sha256, slugify, todayIso } from "./util";
+import { hasPg, pgSave, pgDelete, pgLoadAll } from "./pg";
 
 export interface DB {
   grants: GrantProgram[];
@@ -74,6 +75,90 @@ function createDb(): DB {
 
 const g = globalThis as unknown as { __GW_DB?: DB };
 export const db: DB = g.__GW_DB ?? (g.__GW_DB = createDb());
+
+/* ============================================================
+   Postgres write-through persistence (active when DATABASE_URL
+   is set). Mutations below call save()/del(); on cold start
+   dbReady() hydrates all collections from Postgres. Reference
+   dictionaries (countries, categories, plans) stay code-seeded.
+   ============================================================ */
+
+function save(col: string, obj: { id?: string } | null | undefined): void {
+  if (obj && obj.id) void pgSave(col, obj.id, obj).catch((e) => console.error("[gw:pg] save", col, e));
+}
+function del(col: string, id: string): void {
+  void pgDelete(col, id).catch((e) => console.error("[gw:pg] delete", col, e));
+}
+let kvTimer: ReturnType<typeof setTimeout> | null = null;
+function saveCounters(): void {
+  if (!hasPg() || kvTimer) return;
+  kvTimer = setTimeout(() => {
+    kvTimer = null;
+    void pgSave("kv", "counters", { id: "counters", views: db.views, clicks: db.clicks }).catch(() => {});
+  }, 500);
+}
+
+const PERSISTED_COLS = ["grants", "users", "orgs", "saved", "applications", "subscriptions", "payments", "apiKeys", "audit", "tenants", "messages", "versions", "sources"] as const;
+
+export const dbReady: Promise<void> = (async () => {
+  if (!hasPg()) return;
+  try {
+    const rows = await pgLoadAll();
+    const byCol = new Map<string, unknown[]>();
+    for (const r of rows) {
+      const arr = byCol.get(r.col) || [];
+      arr.push(r.data);
+      byCol.set(r.col, arr);
+    }
+    for (const col of PERSISTED_COLS) {
+      const incoming = byCol.get(col) as Array<{ id: string }> | undefined;
+      if (!incoming) continue;
+      const target = db[col as keyof DB] as unknown as Array<{ id: string }>;
+      if (incoming.length > 0) {
+        target.length = 0;
+        for (const item of incoming) target.push(item);
+      } else {
+        for (const item of target) await pgSave(col, item.id, item);
+      }
+    }
+    // Data-integrity guard: coerce legacy/edge-case rows (e.g. string
+    // list fields from early crawls) into the documented shapes.
+    const ARRAY_FIELDS: Array<keyof GrantProgram> = ["countries", "industries", "legal_entities", "target_groups", "categories", "nace_codes", "kved_codes", "regions_states", "municipalities", "eligible_applicant_locations"];
+    for (const gr of db.grants) {
+      for (const f of ARRAY_FIELDS) {
+        const v = gr[f] as unknown;
+        if (!Array.isArray(v)) {
+          (gr as unknown as Record<string, unknown>)[f as string] = v ? String(v).split(/[,;]\s*/) : [];
+        }
+      }
+    }
+    const counters = byCol.get("kv")?.find((x) => (x as { id: string }).id === "counters") as { views?: Record<string, number>; clicks?: Record<string, number> } | undefined;
+    if (counters?.views) Object.assign(db.views, counters.views);
+    if (counters?.clicks) Object.assign(db.clicks, counters.clicks);
+
+    /* Bootstrap admin on a fresh database. Real hosted DBs (Neon/Supabase)
+       get exactly one admin; local PGlite dev also gets demo accounts. */
+    if (db.users.length === 0) {
+      const isLocalDev = (process.env.DATABASE_URL || "").startsWith("pglite:");
+      const adminPw = process.env.ADMIN_PASSWORD || "admin123";
+      const admin = createUser("admin@grantworld.io", "Platform Admin", adminPw, "admin");
+      admin.emailVerified = true;
+      save("users", admin);
+      if (isLocalDev) {
+        for (const u of usersSeed.filter((x) => x.email !== "admin@grantworld.io")) {
+          const du = createUser(u.email, u.name, u.password, u.role);
+          du.emailVerified = true;
+          save("users", du);
+        }
+        for (const o of orgsSeed) save("orgs", upsertOrg(o.ownerUserId, o));
+      }
+      console.log(`[gw:pg] bootstrapped admin@grantworld.io (password from ADMIN_PASSWORD${isLocalDev ? " + demo accounts" : ""})`);
+    }
+    console.log(`[gw:pg] hydrated: ${rows.length} rows`);
+  } catch (e) {
+    console.error("[gw:pg] hydration failed — continuing in-memory:", e instanceof Error ? e.message : e);
+  }
+})();
 
 /* ================= grants: search & access ================= */
 
@@ -165,12 +250,12 @@ export function getGrant(slug: string): GrantProgram | undefined {
 
 export function incrementView(slug: string): void {
   const gr = getGrant(slug);
-  if (gr) db.views[gr.id] = (db.views[gr.id] || 0) + 1;
+  if (gr) { db.views[gr.id] = (db.views[gr.id] || 0) + 1; saveCounters(); }
 }
 
 export function incrementClick(slug: string): void {
   const gr = getGrant(slug);
-  if (gr) db.clicks[gr.id] = (db.clicks[gr.id] || 0) + 1;
+  if (gr) { db.clicks[gr.id] = (db.clicks[gr.id] || 0) + 1; saveCounters(); }
 }
 
 export function popularGrants(n = 6): GrantProgram[] {
@@ -235,6 +320,7 @@ export function createUser(email: string, name: string, password: string, role: 
     createdAt: nowIso(), emailVerified: false, mfaEnabled: false
   };
   db.users.push(user);
+  save("users", user);
   audit("system", "user.register", user.id, `role=${role}`);
   return user;
 }
@@ -257,6 +343,7 @@ export function upsertOrg(userId: string, patch: Partial<Organization>): Organiz
   } else {
     Object.assign(org, patch);
   }
+  save("orgs", org);
   return org;
 }
 
@@ -268,8 +355,10 @@ export function listSaved(userId: string): SavedGrant[] {
 
 export function toggleSaved(userId: string, grantId: string): boolean {
   const idx = db.saved.findIndex((s) => s.userId === userId && s.grantId === grantId);
-  if (idx >= 0) { db.saved.splice(idx, 1); return false; }
-  db.saved.push({ userId, grantId, createdAt: nowIso() });
+  if (idx >= 0) { db.saved.splice(idx, 1); del("saved", `${userId}:${grantId}`); return false; }
+  const row = { id: `${userId}:${grantId}`, userId, grantId, createdAt: nowIso() };
+  db.saved.push(row);
+  save("saved", row);
   return true;
 }
 
@@ -292,6 +381,7 @@ export function createApplication(userId: string, grantId: string, status: Appli
   const ev: ApplicationEvent = { at: nowIso(), status, note: "Created" };
   app = { id: newId("app"), userId, grantId, status, notes, history: [ev], createdAt: nowIso(), updatedAt: nowIso() };
   db.applications.push(app);
+  save("applications", app);
   return app;
 }
 
@@ -301,6 +391,7 @@ export function moveApplication(userId: string, appId: string, status: Applicati
   app.status = status;
   app.history.push({ at: nowIso(), status, note: note || "Status updated" });
   app.updatedAt = nowIso();
+  save("applications", app);
   return app;
 }
 
@@ -308,6 +399,7 @@ export function deleteApplication(userId: string, appId: string): boolean {
   const idx = db.applications.findIndex((a) => a.id === appId && a.userId === userId);
   if (idx < 0) return false;
   db.applications.splice(idx, 1);
+  del("applications", appId);
   return true;
 }
 
@@ -367,6 +459,7 @@ export function createPartnerGrant(user: User, patch: Partial<GrantProgram>): Gr
     is_demo: false, created_by: user.id
   };
   db.grants.push(base);
+  save("grants", base);
   audit(user.email, "partner.grant.create", base.id, base.title);
   return base;
 }
@@ -396,14 +489,21 @@ export function ingestGrants(items: IngestInput[], sourceId: string): { created:
         title: it.title, summary: it.summary ?? existing.summary,
         funding_min: it.funding_min ?? null, funding_max: it.funding_max ?? null,
         deadline_at: it.deadline_at ?? null, is_rolling: it.is_rolling ?? existing.is_rolling,
+        industries: it.industries ?? existing.industries,
+        target_groups: it.target_groups ?? existing.target_groups,
+        legal_entities: it.legal_entities ?? existing.legal_entities,
+        countries: it.countries?.length ? it.countries : existing.countries,
         extraction_confidence: it.extraction_confidence ?? existing.extraction_confidence,
         updated_at: nowIso()
       });
-      db.versions.push({ id: newId("gv"), grant_id: existing.id, at: nowIso(), actor: `crawler:${sourceId}`, change: "Field update from source re-crawl" });
+      const ver = { id: newId("gv"), grant_id: existing.id, at: nowIso(), actor: `crawler:${sourceId}`, change: "Field update from source re-crawl" };
+      db.versions.push(ver);
+      save("versions", ver);
+      save("grants", existing);
       updated++;
     } else {
       const today = todayIso();
-      db.grants.push({
+      const grant: GrantProgram = {
         id: newId("gp"), title: it.title, slug: slugify(it.title) + "-" + sha256(it.source_url).slice(0, 8),
         summary: it.summary || "", full_description: it.full_description || it.summary || "",
         grant_type: it.grant_type || "state", source_url: it.source_url,
@@ -418,7 +518,9 @@ export function ingestGrants(items: IngestInput[], sourceId: string): { created:
         status: "draft", verification_status: "pending", verified_at: null,
         extraction_confidence: it.extraction_confidence ?? null,
         categories: it.categories || [], created_at: nowIso(), updated_at: nowIso(), is_demo: false
-      });
+      };
+      db.grants.push(grant);
+      save("grants", grant);
       created++;
     }
   }
@@ -428,6 +530,7 @@ export function ingestGrants(items: IngestInput[], sourceId: string): { created:
     src.lastStatus = "ok";
     src.lastFound = items.length;
     src.lastError = null;
+    save("sources", src);
   }
   audit("crawler:" + sourceId, "ingest.batch", sourceId, `created=${created} updated=${updated}`);
   return { created, updated };
@@ -436,8 +539,10 @@ export function ingestGrants(items: IngestInput[], sourceId: string): { created:
 /* ================= admin ================= */
 
 export function audit(actor: string, action: string, target: string, details: string): void {
-  db.audit.unshift({ id: newId("aud"), at: nowIso(), actor, action, target, details });
+  const entry: AuditEntry = { id: newId("aud"), at: nowIso(), actor, action, target, details };
+  db.audit.unshift(entry);
   if (db.audit.length > 500) db.audit.length = 500;
+  save("audit", entry);
 }
 
 export function setGrantStatus(grantId: string, status: GrantProgram["status"], verification: GrantProgram["verification_status"] | null, actor: string): GrantProgram | undefined {
@@ -447,7 +552,10 @@ export function setGrantStatus(grantId: string, status: GrantProgram["status"], 
   if (verification) gr.verification_status = verification;
   if (status === "published" && verification === "verified") gr.verified_at = nowIso();
   gr.updated_at = nowIso();
-  db.versions.push({ id: newId("gv"), grant_id: gr.id, at: nowIso(), actor, change: `status → ${status}${verification ? `, verification → ${verification}` : ""}` });
+  const ver = { id: newId("gv"), grant_id: gr.id, at: nowIso(), actor, change: `status → ${status}${verification ? `, verification → ${verification}` : ""}` };
+  db.versions.push(ver);
+  save("versions", ver);
+  save("grants", gr);
   audit(actor, "admin.grant.status", gr.id, `${status}${verification ? "/" + verification : ""}`);
   return gr;
 }
@@ -478,9 +586,12 @@ export function subscribe(userId: string, planCode: string, billing: "monthly" |
   const renews = new Date(Date.now() + (billing === "monthly" ? 30 : 365) * 86400000).toISOString().slice(0, 10);
   const sub: Subscription = { id: newId("sub"), userId, planCode, billing, status: plan.priceMonthly === 0 ? "active" : "trialing", startedAt: todayIso(), renewsAt: renews, promoCode: promoCode || null };
   db.subscriptions.push(sub);
+  save("subscriptions", sub);
   if (plan.priceMonthly > 0) {
     const amount = billing === "monthly" ? plan.priceMonthly : plan.priceYearly;
-    db.payments.push({ id: newId("pay"), userId, amount, currency: "USD", status: "pending", method: "checkout (payment provider not configured)", description: `${plan.name} plan — ${billing} (demo checkout)`, createdAt: nowIso() });
+    const pay: Payment = { id: newId("pay"), userId, amount, currency: "USD", status: "pending", method: "checkout (payment provider not configured)", description: `${plan.name} plan — ${billing} (demo checkout)`, createdAt: nowIso() };
+    db.payments.push(pay);
+    save("payments", pay);
   }
   audit(`user:${userId}`, "billing.subscribe", planCode, `${billing}${promoCode ? " promo=" + promoCode : ""}`);
   return sub;
@@ -488,7 +599,7 @@ export function subscribe(userId: string, planCode: string, billing: "monthly" |
 
 export function cancelSubscription(userId: string): void {
   const sub = db.subscriptions.find((s) => s.userId === userId && s.status === "active");
-  if (sub) { sub.status = "canceled"; audit(`user:${userId}`, "billing.cancel", sub.planCode, sub.id); }
+  if (sub) { sub.status = "canceled"; save("subscriptions", sub); audit(`user:${userId}`, "billing.cancel", sub.planCode, sub.id); }
 }
 
 export function activeSubscription(userId: string): Subscription | undefined {
@@ -504,6 +615,7 @@ export function createApiKey(userId: string, name: string): ApiKey {
     secretOnce: raw, createdAt: nowIso(), revoked: false, rateLimitPerMin: 60, calls: 0
   };
   db.apiKeys.push(key);
+  save("apiKeys", key);
   audit(`user:${userId}`, "apikey.create", key.id, key.prefix);
   return key;
 }
@@ -528,12 +640,14 @@ export function verifyApiKey(header: string | null): ApiKey | undefined {
 export function addMessage(m: Omit<ContactMessage, "id" | "createdAt">): ContactMessage {
   const msg: ContactMessage = { ...m, id: newId("msg"), createdAt: nowIso() };
   db.messages.unshift(msg);
+  save("messages", msg);
   return msg;
 }
 
 export function createTenant(t: Omit<Tenant, "id" | "createdAt" | "status">): Tenant {
   const tenant: Tenant = { ...t, id: newId("tnt"), status: "pending", createdAt: nowIso() };
   db.tenants.push(tenant);
+  save("tenants", tenant);
   audit(t.ownerEmail, "whitelabel.create", tenant.domain, tenant.name);
   return tenant;
 }

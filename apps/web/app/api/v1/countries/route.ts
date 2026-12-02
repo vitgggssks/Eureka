@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { db, platformStats } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/v1/countries — reference dictionary with program counts. */
 export async function GET() {
+  await dbReady;
   const stats = platformStats();
   const counts: Record<string, number> = {};
   for (const gr of db.grants) {

@@ -2,10 +2,12 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { db, partnerGrants } from "@/lib/store";
 import { Stat, SectionTitle } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function PartnerHome() {
+  await dbReady;
   const user = requireUser();;
   const mine = partnerGrants(user);
   const org = db.orgs.find((o) => o.ownerUserId === user.id);

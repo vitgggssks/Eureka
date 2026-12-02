@@ -3,10 +3,12 @@ import { requireUser } from "@/lib/auth";
 import { getOrgByUser } from "@/lib/store";
 import { DataTable } from "@/components/table";
 import { EmptyState } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function OrgsPage() {
+  await dbReady;
   const user = requireUser();;
   const org = getOrgByUser(user.id);
   return (

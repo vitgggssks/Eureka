@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchGrants, SearchOpts } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 /** GET /api/v1/grants — public catalog API (pagination + filters). */
 export async function GET(req: NextRequest) {
+  await dbReady;
   const p = req.nextUrl.searchParams;
   const num = (k: string) => (p.get(k) ? Number(p.get(k)) : undefined);
   const opts: SearchOpts = {

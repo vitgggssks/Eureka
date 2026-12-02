@@ -6,10 +6,12 @@ import { fmtRange, fmtDate, deadlineLabel, countryName } from "@/lib/format";
 import { DemoBadge, TypeBadge, StatusBadge } from "@/components/ui";
 import { SaveButton } from "@/components/save-button";
 import { TrackButton } from "@/components/track-button";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function GrantDetailsPage({ params }: { params: { slug: string } }) {
+  await dbReady;
   const grant = getGrant(params.slug);
   if (!grant) notFound();
   incrementView(grant.slug);

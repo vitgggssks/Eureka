@@ -2,10 +2,12 @@ import { requireUser } from "@/lib/auth";
 import { db, partnerGrants } from "@/lib/store";
 import { DataTable } from "@/components/table";
 import { CreateGrantForm } from "@/components/create-grant-form";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function PartnerGrantsPage() {
+  await dbReady;
   const user = requireUser();;
   const mine = partnerGrants(user);
   const rows = mine.map((g) => ({

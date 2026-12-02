@@ -4,10 +4,12 @@ import { db, searchGrants } from "@/lib/store";
 import { GrantCard } from "@/components/grant-card";
 import { EmptyState } from "@/components/ui";
 import { countryName } from "@/lib/format";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function CountryPage({ params }: { params: { code: string } }) {
+  await dbReady;
   const code = params.code.toUpperCase();
   const country = db.countries.find((c) => c.code === code);
   if (!country) notFound();

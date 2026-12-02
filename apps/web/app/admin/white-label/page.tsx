@@ -1,10 +1,12 @@
 import { db } from "@/lib/store";
 import { DataTable } from "@/components/table";
 import { TenantForm } from "@/components/tenant-form";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function WhiteLabelPage() {
+  await dbReady;
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-bold text-ink mb-1">White Label Management</h1>

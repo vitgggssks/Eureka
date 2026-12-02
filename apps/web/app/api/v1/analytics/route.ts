@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { db, platformStats } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/v1/analytics — real platform statistics (view/click counters
  *  from this instance + catalog structure). No fabricated numbers. */
 export async function GET() {
+  await dbReady;
   const stats = platformStats();
   const views = Object.entries(db.views).map(([grantId, v]) => ({ grantId, views: v, clicks: db.clicks[grantId] || 0 }));
   views.sort((a, b) => b.views - a.views);

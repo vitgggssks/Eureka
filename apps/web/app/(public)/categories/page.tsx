@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { db } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Grant Categories" };
 
-export default function CategoriesPage() {
+export default async function CategoriesPage() {
+  await dbReady;
   const counts: Record<string, number> = {};
   for (const gr of db.grants) {
     if (gr.status !== "published") continue;

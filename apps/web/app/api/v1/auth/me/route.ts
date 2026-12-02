@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { activeSubscription, getOrgByUser } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export async function GET() {
+  await dbReady;
   const user = getUser();
   if (!user) return NextResponse.json({ user: null }, { status: 200 });
   const org = getOrgByUser(user.id);

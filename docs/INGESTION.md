@@ -6,11 +6,16 @@ Pipeline: `DISCOVERY → FETCH → EXTRACT → NORMALIZE → DEDUPLICATE → VER
 
 | Source | Adapter | Key | Status |
 |---|---|---|---|
-| **NIH RePORTER** (US research awards) | `adapters/nihReporter.ts` | none — keyless official API | ✅ **verified live** (real crawl executed during build) |
-| **Grants.gov** (US federal opportunities) | `adapters/grantsGov.ts` | `GRANTS_GOV_API_KEY` (API answers 401 without it — verified) | ✅ adapter ready, needs key |
-| EU Funding & Tenders Portal | — | — | 📋 registered, `requiresVerification` — endpoint URL must be admin-verified before enabling |
-| Any RSS/Atom donor feed | `adapters/rss.ts` | — | ✅ generic adapter, per-source config in `sources.json` |
-| HTML portal (selectors) | `adapters/html.ts` template | — | 📋 template shipped; selectors configured per source, admin-verified |
+| **NIH RePORTER** (US research awards) | `adapters/nihReporter.ts` | none | ✅ **live** — real crawls executed & verified end-to-end |
+| **UK Gateway to Research** (UKRI grants) | `adapters/ukGtR.ts` | none | ✅ **live** — keyless, verified against API (2026-12) |
+| **OpenAIRE** (EU + national funded projects, multi-country) | `adapters/openAire.ts` | none | ✅ **live** — keyless, verified; per-project URLs + EUR costs |
+| **Grants.gov** (US federal opportunities) | `adapters/grantsGov.ts` | `GRANTS_GOV_API_KEY` (401 without it — verified) | ✅ adapter ready, needs free key |
+| EU Funding & Tenders Portal | — | — | 📋 registered, `requiresVerification` — endpoint must be admin-verified before enabling |
+| Any RSS/Atom donor feed | `adapters/rss.ts` | — | ✅ generic adapter |
+| Canada Open Government (CKAN) | — | — | 🔍 probed: API works but returns datasets, not grant calls — excluded for honesty reasons |
+| HTML portal (selectors) | `adapters/html.ts` template | — | 📋 template; per-source selectors, admin-verified |
+
+Verified multi-source run: `NIH 8 + GtR 20 + OpenAIRE 8 = 36 real records` ingested → admin-verified → published; re-crawl updates in place (`created=0, updated=36`), no duplicates.
 
 ## Running
 

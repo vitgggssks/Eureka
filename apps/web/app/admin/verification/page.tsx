@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { db } from "@/lib/store";
 import { AdminActionButton } from "@/components/admin-actions";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function VerificationQueuePage() {
+  await dbReady;
   const queue = db.grants.filter((g) => g.verification_status === "pending" || g.verification_status === "unverified");
   return (
     <div>

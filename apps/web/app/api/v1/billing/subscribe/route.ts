@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { db, subscribe } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 /** POST /api/v1/billing/subscribe — plan change.
  *  Payment abstraction layer: when a real provider is configured
@@ -8,6 +9,7 @@ import { db, subscribe } from "@/lib/store";
  *  subscriptions are recorded in "trialing" state and payments as "pending" —
  *  clearly labeled, nothing pretends to be a completed payment. */
 export async function POST(req: NextRequest) {
+  await dbReady;
   const user = getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { planCode, billing, promoCode } = await req.json().catch(() => ({}));

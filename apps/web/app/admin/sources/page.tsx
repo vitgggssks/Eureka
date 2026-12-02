@@ -1,9 +1,11 @@
 import { db } from "@/lib/store";
 import { SourceControls } from "@/components/source-controls";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function SourcesPage() {
+  await dbReady;
   return (
     <div>
       <h1 className="text-xl font-bold text-ink mb-1">Sources & Crawlers Management</h1>

@@ -232,7 +232,9 @@ export interface MatchCriterion {
 
 export interface MatchResult {
   grant: GrantProgram;
-  score: number;             // 0..100
+  score: number;             // final blended score 0..100
+  ruleScore?: number;        // eligibility rule layer 0..100
+  semanticScore?: number;    // semantic fit layer 0..100
   eligible: boolean;
   met: MatchCriterion[];
   unmet: MatchCriterion[];

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { createApplication, db, listApplications } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export async function GET() {
+  await dbReady;
   const user = getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const apps = listApplications(user.id).map((a) => ({ ...a, grant: db.grants.find((g) => g.id === a.grantId) || null }));
@@ -10,6 +12,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  await dbReady;
   const user = getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { grantId, notes } = await req.json().catch(() => ({}));

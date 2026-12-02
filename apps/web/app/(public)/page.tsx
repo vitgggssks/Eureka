@@ -4,10 +4,12 @@ import { HeroSearch } from "@/components/hero-search";
 import { GrantCard } from "@/components/grant-card";
 import { SectionTitle, Stat, DemoBadge } from "@/components/ui";
 import { countryName } from "@/lib/format";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
+export default async function HomePage() {
+  await dbReady;
   const stats = platformStats();
   const recent = recentGrants(6);
   const soon = closingSoon(5);

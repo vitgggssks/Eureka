@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db, setGrantStatus, audit } from "@/lib/store";
-import { GrantProgram } from "@/lib/types";
+import { pgSave } from "@/lib/pg";
+import { GrantProgram, SourceConfig } from "@/lib/types";
+import { dbReady } from "@/lib/store";
 
 /** GET /api/v1/admin/actions?queue=verification — records pending verification. */
 export async function GET(req: NextRequest) {
+  await dbReady;
   const session = getSession();
   if (!session || session.role !== "admin") {
     return NextResponse.json({ error: "Admin role required" }, { status: 403 });
@@ -20,6 +23,7 @@ export async function GET(req: NextRequest) {
 
 /** POST /api/v1/admin/actions — guarded admin operations with audit logging. */
 export async function POST(req: NextRequest) {
+  await dbReady;
   const session = getSession();
   if (!session || session.role !== "admin") {
     return NextResponse.json({ error: "Admin role required" }, { status: 403 });
@@ -45,6 +49,7 @@ export async function POST(req: NextRequest) {
       if (!src) return NextResponse.json({ error: "Not found" }, { status: 404 });
       src.enabled = value === undefined ? !src.enabled : !!value;
       src.lastStatus = src.enabled ? src.lastStatus : "disabled";
+      await pgSave("sources", src.id, src);
       audit(actor, "admin.source.toggle", src.id, String(src.enabled));
       return NextResponse.json({ ok: true, source: src });
     }

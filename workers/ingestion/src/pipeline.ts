@@ -3,6 +3,8 @@ import { findDuplicates } from "./dedupe";
 import { crawlNihReporter } from "./adapters/nihReporter";
 import { crawlGrantsGov } from "./adapters/grantsGov";
 import { crawlRss } from "./adapters/rss";
+import { crawlUkGtr } from "./adapters/ukGtR";
+import { crawlOpenAire } from "./adapters/openAire";
 
 /* ============================================================
    GRANTWORLD INGESTION PIPELINE
@@ -43,6 +45,8 @@ export async function runSource(src: SourceDefinition, target?: PublishTarget): 
       case "nihReporter": records = await crawlNihReporter(src, logs); break;
       case "grantsGov": records = await crawlGrantsGov(src, logs); break;
       case "rss": records = await crawlRss(src, logs); break;
+      case "ukGtr": records = await crawlUkGtr(src, logs); break;
+      case "openAire": records = await crawlOpenAire(src, logs); break;
       default: throw new Error(`Unknown adapter: ${src.adapter}`);
     }
     result.records = records;

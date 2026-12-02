@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { db } from "@/lib/store";
 import { countryName } from "@/lib/format";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Countries" };
 
-export default function CountriesPage() {
+export default async function CountriesPage() {
+  await dbReady;
   const counts: Record<string, number> = {};
   for (const gr of db.grants) {
     if (gr.status !== "published") continue;

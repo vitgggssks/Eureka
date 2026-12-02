@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { db, getGrant, getOrgByUser } from "@/lib/store";
 import { generateDraft } from "@/lib/aiWriter";
+import { dbReady } from "@/lib/store";
 
 /** POST /api/v1/ai/draft — deterministic, editable grant application draft.
  *  No fabricated facts: unknown values become [PLACEHOLDER] markers. */
 export async function POST(req: NextRequest) {
+  await dbReady;
   const user = getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const b = await req.json().catch(() => null);

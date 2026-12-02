@@ -1,10 +1,12 @@
 import { db } from "@/lib/store";
 import { DataTable } from "@/components/table";
 import { Stat } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminBillingPage() {
+  await dbReady;
   const subs = db.subscriptions.map((s) => {
     const u = db.users.find((x) => x.id === s.userId);
     return { id: s.id, user: u?.email || s.userId, planCode: s.planCode, billing: s.billing, status: s.status, renewsAt: s.renewsAt };

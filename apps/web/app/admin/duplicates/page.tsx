@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { duplicatePairs } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function DuplicatesPage() {
+  await dbReady;
   const pairs = duplicatePairs();
   return (
     <div>

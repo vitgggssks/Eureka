@@ -1,9 +1,11 @@
 import { db } from "@/lib/store";
 import { AgentToggles } from "@/components/agent-toggles";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AiAgentsPage() {
+  await dbReady;
   return (
     <div>
       <h1 className="text-xl font-bold text-ink mb-1">AI Agents Management</h1>

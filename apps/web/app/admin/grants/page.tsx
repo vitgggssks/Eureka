@@ -1,9 +1,11 @@
 import { db } from "@/lib/store";
 import { DataTable } from "@/components/table";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminGrantsPage() {
+  await dbReady;
   const rows = db.grants.map((g) => ({
     id: g.id, title: g.title, status: g.status, verification_status: g.verification_status,
     grant_type: g.grant_type, source_id: g.source_id, is_demo: g.is_demo,

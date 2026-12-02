@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { db, searchGrants } from "@/lib/store";
 import { GrantCard } from "@/components/grant-card";
 import { EmptyState } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function CategoryPage({ params }: { params: { slug: string } }) {
+  await dbReady;
   const cat = db.categories.find((c) => c.slug === params.slug);
   if (!cat) notFound();
   const res = searchGrants({ category: cat.slug, limit: 24 });

@@ -1,9 +1,11 @@
 import { getGrant } from "@/lib/store";
 import { BudgetClient } from "@/components/budget-client";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function BudgetPage({ searchParams }: { searchParams: { grant?: string } }) {
+  await dbReady;
   const grant = searchParams.grant ? getGrant(searchParams.grant) : undefined;
   return (
     <div>

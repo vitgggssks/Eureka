@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { notificationsForUser } from "@/lib/store";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
+  await dbReady;
   const user = requireUser();;
   const items = notificationsForUser(user.id);
   return (

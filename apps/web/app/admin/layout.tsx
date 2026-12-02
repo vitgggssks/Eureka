@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/auth";
 import { DashboardShell, NavItem } from "@/components/dashboard-shell";
+import { dbReady } from "@/lib/store";
 
 export const metadata = { title: "Admin Panel" };
 
@@ -21,6 +22,7 @@ const NAV: NavItem[] = [
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  await dbReady;
   const user = requireRole("admin");
   return (
     <DashboardShell nav={NAV} title="Admin Control Center" user={{ name: user.name, email: user.email, role: user.role }}>

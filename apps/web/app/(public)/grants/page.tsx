@@ -3,6 +3,7 @@ import { db, searchGrants, SearchOpts } from "@/lib/store";
 import { GrantCard } from "@/components/grant-card";
 import { CatalogFilters } from "@/components/catalog-filters";
 import { EmptyState, Pagination } from "@/components/ui";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Global Grants Catalog" };
@@ -11,6 +12,7 @@ type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v) || undefined;
 
 export default async function CatalogPage({ searchParams }: { searchParams: SP }) {
+  await dbReady;
   const opts: SearchOpts = {
     q: one(searchParams.q),
     country: one(searchParams.country),

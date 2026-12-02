@@ -37,6 +37,32 @@ const SOURCES: SourceDefinition[] = [
     enabled: true,
     requiresVerification: false,
     limit: Number(arg("--limit") || 20)
+  },
+  {
+    id: "uk-gtr",
+    name: "UK Gateway to Research (UKRI grants)",
+    adapter: "ukGtr",
+    url: "https://gtr.ukri.org/gtr/api/projects",
+    country: "GB",
+    language: "en",
+    grantType: "state",
+    categories: ["research"],
+    enabled: true,
+    requiresVerification: false,
+    limit: Number(arg("--limit") || 15)
+  },
+  {
+    id: "openaire",
+    name: "OpenAIRE (EU & national funded projects)",
+    adapter: "openAire",
+    url: "https://api.openaire.eu/search/projects",
+    country: "EU",
+    language: "en",
+    grantType: "international",
+    categories: ["research", "international"],
+    enabled: true,
+    requiresVerification: false,
+    limit: Number(arg("--limit") || 15)
   }
 ];
 

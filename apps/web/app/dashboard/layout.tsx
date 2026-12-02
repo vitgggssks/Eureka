@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { DashboardShell, NavItem } from "@/components/dashboard-shell";
+import { dbReady } from "@/lib/store";
 
 export const metadata = { title: "User Dashboard" };
 
@@ -21,6 +22,7 @@ const NAV: NavItem[] = [
 ];
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  await dbReady;
   const user = requireUser();
   
   return (

@@ -1,9 +1,11 @@
 import { requireUser } from "@/lib/auth";
 import { DataTable } from "@/components/table";
+import { dbReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
+  await dbReady;
   const u = requireUser();;
   const rows = [
     { id: 1, key: "Name", value: u.name },
