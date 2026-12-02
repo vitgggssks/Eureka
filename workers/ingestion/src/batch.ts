@@ -107,6 +107,17 @@ function baseSources(): Array<SourceDefinition & { topicPlan: Array<Partial<Sour
       topicPlan: [
         { offset: 1 }, { offset: 2 }, { offset: 3 }, { offset: 4 }, { offset: 5 }
       ]
+    },
+    {
+      id: "getgrant",
+      name: "GetGrant.ua (Ukraine grant catalogue, active open calls)",
+      adapter: "getgrant",
+      url: "https://getgrant.ua/sitemap.xml",
+      country: "UA", language: "en", grantType: "state",
+      categories: ["state-public", "international"],
+      enabled: true, requiresVerification: false,
+      limit: 100,
+      topicPlan: [{}] // one pass: sitemap + all category pages + detail pages
     }
   ];
 }
