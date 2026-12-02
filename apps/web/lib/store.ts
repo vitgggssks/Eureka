@@ -216,7 +216,7 @@ function isPublished(gr: GrantProgram): boolean {
  *  - it is a real open call (NOT an awarded project record / award_record), and
  *  - it is rolling OR its deadline has not passed (deadline >= today).
  *  Expired calls and awarded-project records are excluded from the public catalog. */
-function isActiveApplyable(gr: GrantProgram): boolean {
+export function isActiveApplyable(gr: GrantProgram): boolean {
   if (!isPublished(gr)) return false;
   if (gr.funding_format === "award_record") return false; // already awarded — cannot apply
   const today = todayIso();
@@ -654,6 +654,29 @@ export function setGrantStatus(grantId: string, status: GrantProgram["status"], 
   save("versions", ver);
   save("grants", gr);
   audit(actor, "admin.grant.status", gr.id, `${status}${verification ? "/" + verification : ""}`);
+  return gr;
+}
+
+/** Fields an admin may edit on a grant. Arrays are replaced wholesale. */
+export function updateGrant(grantId: string, patch: Partial<Omit<GrantProgram, "id" | "created_at" | "slug" | "source_id">>, actor: string): GrantProgram | undefined {
+  const gr = db.grants.find((x) => x.id === grantId);
+  if (!gr) return undefined;
+  const changed: string[] = [];
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "id" || k === "created_at" || k === "slug" || k === "source_id") continue;
+    const rec = gr as unknown as Record<string, unknown>;
+    if (rec[k] === v) continue;
+    rec[k] = v;
+    changed.push(k);
+  }
+  gr.updated_at = nowIso();
+  if (changed.length > 0) {
+    const ver = { id: newId("gv"), grant_id: gr.id, at: nowIso(), actor, change: `edited: ${changed.join(", ")}` };
+    db.versions.push(ver);
+    save("versions", ver);
+    save("grants", gr);
+    audit(actor, "admin.grant.update", gr.id, changed.join(", "));
+  }
   return gr;
 }
 

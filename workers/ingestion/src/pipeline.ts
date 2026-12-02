@@ -4,6 +4,7 @@ import { crawlNihReporter } from "./adapters/nihReporter";
 import { crawlNihGuide } from "./adapters/nihGuide";
 import { crawlArcAustralia } from "./adapters/arcAustralia";
 import { crawlGrantsGov } from "./adapters/grantsGov";
+import { crawlUsaspending } from "./adapters/usaspending";
 import { crawlRss } from "./adapters/rss";
 import { crawlUkGtr } from "./adapters/ukGtR";
 import { crawlOpenAire } from "./adapters/openAire";
@@ -48,6 +49,7 @@ export async function runSource(src: SourceDefinition, target?: PublishTarget): 
       case "nihGuide": records = await crawlNihGuide(src, logs); break;
       case "arcAustralia": records = await crawlArcAustralia(src, logs); break;
       case "grantsGov": records = await crawlGrantsGov(src, logs); break;
+      case "usaspending": records = await crawlUsaspending(src, logs); break;
       case "rss": records = await crawlRss(src, logs); break;
       case "ukGtr": records = await crawlUkGtr(src, logs); break;
       case "openAire": records = await crawlOpenAire(src, logs); break;

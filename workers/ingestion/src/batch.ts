@@ -94,6 +94,19 @@ function baseSources(): Array<SourceDefinition & { topicPlan: Array<Partial<Sour
         { offset: 200 }, { offset: 250 }, { offset: 300 }, { offset: 350 },
         { offset: 400 }, { offset: 450 }
       ]
+    },
+    {
+      id: "usaspending",
+      name: "USAspending.gov (US federal grant awards register, keyless)",
+      adapter: "usaspending",
+      url: "https://api.usaspending.gov/api/v2/search/spending_by_award/",
+      country: "US", language: "en", grantType: "state",
+      categories: ["state-public"],
+      enabled: true, requiresVerification: false,
+      limit: 50,
+      topicPlan: [
+        { offset: 1 }, { offset: 2 }, { offset: 3 }, { offset: 4 }, { offset: 5 }
+      ]
     }
   ];
 }

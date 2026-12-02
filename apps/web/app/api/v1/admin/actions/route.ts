@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db, setGrantStatus, audit } from "@/lib/store";
+import { db, setGrantStatus, updateGrant, audit } from "@/lib/store";
 import { pgSave } from "@/lib/pg";
 import { GrantProgram, SourceConfig } from "@/lib/types";
 import { dbReady } from "@/lib/store";
@@ -42,6 +42,14 @@ export async function POST(req: NextRequest) {
     }
     case "close_grant": {
       const gr = setGrantStatus(String(id), "closed", null, actor);
+      return gr ? NextResponse.json({ ok: true, grant: gr }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    case "update_grant": {
+      const b = await req.json().catch(() => ({}));
+      if (!b.id || !b.patch || typeof b.patch !== "object") {
+        return NextResponse.json({ error: "id and patch object required" }, { status: 400 });
+      }
+      const gr = updateGrant(String(b.id), b.patch, actor);
       return gr ? NextResponse.json({ ok: true, grant: gr }) : NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     case "toggle_source": {
@@ -87,6 +95,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ tenant: t }, { status: 201 });
     }
     default:
-      return NextResponse.json({ error: "Unknown action", supported: ["verify_grant", "reject_grant", "close_grant", "toggle_source", "run_source", "toggle_agent", "create_tenant"] }, { status: 400 });
+      return NextResponse.json({ error: "Unknown action", supported: ["verify_grant", "reject_grant", "close_grant", "update_grant", "toggle_source", "run_source", "toggle_agent", "create_tenant"] }, { status: 400 });
   }
 }
