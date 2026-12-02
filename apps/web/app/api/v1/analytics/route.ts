@@ -19,6 +19,6 @@ export async function GET() {
       top: views.slice(0, 10)
     },
     users: { total: db.users.length, partners: db.users.filter((u) => u.role === "partner").length },
-    note: "Counters are per-instance (demo mode). The Postgres-backed API aggregates across the full platform."
+    note: "Counters are per-instance (demo mode). The Postgres-backed API aggregates across the full platform. Funding aggregates approximate EUR→USD ×1.09, GBP→USD ×1.27 (static rates, display only)."
   });
 }

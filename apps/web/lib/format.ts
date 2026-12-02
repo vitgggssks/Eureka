@@ -13,6 +13,16 @@ export function fmtMoney(amount: number | null | undefined, currency: string | n
   }
 }
 
+/** Compact money display for aggregates: $1.24B / $850M / $12,500. */
+export function fmtMoneyCompact(amount: number, currency: string | null | undefined): string {
+  const sym = !currency || currency === "*" ? "$" : currency === "USD" ? "$" : `${currency} `;
+  if (amount >= 1e12) return `${sym}${(amount / 1e12).toFixed(2)}T`;
+  if (amount >= 1e9) return `${sym}${(amount / 1e9).toFixed(2)}B`;
+  if (amount >= 1e6) return `${sym}${(amount / 1e6).toFixed(1)}M`;
+  if (amount >= 1e3) return `${sym}${Math.round(amount / 1e3)}K`;
+  return `${sym}${amount.toLocaleString("en-US")}`;
+}
+
 export function fmtRange(min: number | null, max: number | null, currency: string | null): string {
   if (min === null && max === null) return "See official source";
   if (min !== null && max !== null && min !== max) return `${fmtMoney(min, currency)} – ${fmtMoney(max, currency)}`;

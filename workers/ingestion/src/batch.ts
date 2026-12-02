@@ -28,9 +28,12 @@ function baseSources(): Array<SourceDefinition & { topicPlan: Array<Partial<Sour
       country: "US", language: "en", grantType: "state",
       categories: ["research", "health"],
       enabled: true, requiresVerification: false,
-      limit: 25,
+      limit: 200,
       topicPlan: [
-        { offset: 0 }, { offset: 25 }, { offset: 50 }, { offset: 75 }
+        { offset: 0 }, { offset: 200 }, { offset: 400 }, { offset: 600 },
+        { offset: 800 }, { offset: 1000 }, { offset: 1200 }, { offset: 1400 },
+        { offset: 1600 }, { offset: 1800 }, { offset: 2000 }, { offset: 2200 },
+        { offset: 2400 }, { offset: 2600 }, { offset: 2800 }, { offset: 3000 }
       ]
     },
     {

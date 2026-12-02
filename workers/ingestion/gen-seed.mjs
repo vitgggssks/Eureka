@@ -62,25 +62,16 @@ const out = records.map((it) => {
   };
 });
 
-const header = `import { GrantProgram } from "../types";
+// Strip the heavy full_description from the JSON baseline — the homepage
+// sum and grant list/API only need summary. Keeping the JSON under the
+// 10MB Vercel inline-file deploy limit.
+const jsonOut = out.map((r) => {
+  const { full_description, ...rest } = r;
+  return rest;
+});
 
-/* ============================================================
-   INGESTED BASELINE — real records collected by the GRANTWORLD
-   ingestion pipeline from official public APIs on 2026-12-02:
-   NIH RePORTER (US, n=${out.filter((r) => r.source_id === "nih-reporter").length}),
-   NIH Guide for Grants and Contracts (US open FOAs, n=${out.filter((r) => r.source_id === "nih-guide").length}),
-   UK Gateway to Research (GB, n=${out.filter((r) => r.source_id === "uk-gtr").length}),
-   OpenAIRE (EU + national, n=${out.filter((r) => r.source_id === "openaire").length}).
-   Every record keeps its source URL — nothing is fabricated.
-   Descriptions are truncated to keep the bundle light; full text lives
-   at the source URL. Open FOAs (funding_format "grant") have a deadline
-   and are available for applications; award records
-   (funding_format "award_record") are funded-project registers.
-   ============================================================ */
-
-export const ingestedBaseline: GrantProgram[] = `;
-
-writeFileSync("/home/user/grantworld-platform/apps/web/lib/seed/ingested.ts", header + JSON.stringify(out) + ";\n");
-console.log(`Wrote ${out.length} records → apps/web/lib/seed/ingested.ts`);
+// Write a compact JSON baseline for runtime loading (avoids bundling a huge TS array).
+writeFileSync("/home/user/grantworld-platform/apps/web/lib/seed/ingested.json", JSON.stringify(jsonOut));
+console.log(`Wrote ${jsonOut.length} records → apps/web/lib/seed/ingested.json`);
 console.log("By source:", JSON.stringify(out.reduce((a, r) => ((a[r.source_id] = (a[r.source_id] || 0) + 1), a), {})));
 console.log("By format:", JSON.stringify(out.reduce((a, r) => ((a[r.funding_format] = (a[r.funding_format] || 0) + 1), a), {})));

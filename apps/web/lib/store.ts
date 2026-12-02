@@ -15,7 +15,18 @@ import {
   Country, GrantCategory, GrantProgram, GrantVersion, MatchResult, Organization, Payment, Plan,
   SavedGrant, SourceConfig, Subscription, Tenant, User
 } from "./types";
-import { ingestedBaseline } from "./seed/ingested";
+import { readFileSync } from "fs";
+import { join } from "path";
+// Load the ingested baseline from a JSON file at runtime (not bundled inline),
+// so large catalogs don't blow up the build/bundle.
+let _ingestedBaseline: GrantProgram[] | null = null;
+function ingestedBaseline(): GrantProgram[] {
+  if (_ingestedBaseline) return _ingestedBaseline;
+  _ingestedBaseline = JSON.parse(
+    readFileSync(join(process.cwd(), "lib/seed/ingested.json"), "utf8")
+  ) as GrantProgram[];
+  return _ingestedBaseline;
+}
 import {
   agents, apiKeysSeed, categories, countries, orgsSeed, paymentsSeed, plans, sources,
   subscriptionsSeed, tenants, usersSeed
@@ -47,7 +58,7 @@ export interface DB {
 
 function createDb(): DB {
   return {
-    grants: [...ingestedBaseline],
+    grants: [...ingestedBaseline()],
     countries,
     categories,
     users: usersSeed.map((u) => ({
