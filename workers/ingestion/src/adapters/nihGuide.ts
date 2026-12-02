@@ -47,28 +47,40 @@ interface NihGuideHit {
   };
 }
 
-/** Extract a published budget ceiling from FOA purpose HTML text.
- *  Returns { amount, currency } only when a clear figure is present. */
+/** Extract a published budget figure from FOA purpose HTML text.
+ *  Returns { amount, currency } only when a clear figure is present.
+ *  Captures the full range of budget language NIH FOAs actually use:
+ *  "up to $X", "minimum award is $X", "no more than $X million per year",
+ *  "averaging less than $X million in total costs", "estimated total program funding ... $X". */
 function extractCeiling(purpose: string | null): { amount: number; currency: string } | null {
   if (!purpose) return null;
   const t = purpose;
-  // Prefer explicit "up to $X" or "Estimated Total Program Funding ... $X"
+  // Ordered from most specific/authoritative to broadest. First match wins.
   const patterns = [
+    // Estimated Total Program Funding ... $X million (the canonical NIH ceiling line)
+    /estimated total program funding[^$]{0,80}\$?\s*([\d][\d,.]*)\s*(million|billion|thousand|k)?/i,
+    /total program funding[^$]{0,80}\$?\s*([\d][\d,.]*)\s*(million|billion|thousand|k)?/i,
+    // "up to $X" (ceiling / max award)
     /up to\s*\$?\s*([\d][\d,.]*)\s*(million|billion|thousand|k)?/i,
-    /estimated total program funding[^$]{0,60}\$?\s*([\d][\d,.]*)\s*(million|billion|thousand|k)?/i
+    // "minimum award is $X"
+    /minimum award is\s*\$?\s*([\d][\d,.]*)\s*(million|billion|thousand|k)?/i,
+    // "no more than $X million ... per year" (yearly NIH support ceiling)
+    /no more than\s*\$?\s*([\d][\d,.]*)\s*(million|billion|thousand|k)?/i,
+    // "averaging less than $X million in total costs"
+    /averaging less than\s*\$?\s*([\d][\d,.]*)\s*(million|billion|thousand|k)?/i
   ];
   for (const re of patterns) {
     const m = t.match(re);
     if (m) {
       const parsed = parseAmount(m[0]);
-      if (parsed) return { amount: parsed.amount, currency: parsed.currency || "USD" };
+      if (parsed && parsed.amount >= 10000) return { amount: parsed.amount, currency: parsed.currency || "USD" }; // drop noise < $10k
     }
   }
   // Fallback: first standalone $ amount in the purpose text.
   const m = t.match(/\$[\d][\d,.]*\s*(million|billion|thousand|k)?/i);
   if (m) {
     const parsed = parseAmount(m[0]);
-    if (parsed) return { amount: parsed.amount, currency: parsed.currency || "USD" };
+    if (parsed && parsed.amount >= 10000) return { amount: parsed.amount, currency: parsed.currency || "USD" };
   }
   return null;
 }
