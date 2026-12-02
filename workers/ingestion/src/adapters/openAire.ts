@@ -30,8 +30,8 @@ function v(x?: OaValue): string | null {
 
 export async function crawlOpenAire(src: SourceDefinition, log: CrawlLog[]): Promise<GrantRecord[]> {
   const limit = src.limit || 15;
-  const keyword = src.categories?.[0] || "research";
-  const url = `${src.url}?keywords=${encodeURIComponent(keyword)}&size=${limit}&page=1&format=json`;
+  const keyword = src.keyword || "research";
+  const url = `${src.url}?keywords=${encodeURIComponent(keyword)}&size=${limit}&page=${src.page || 1}&format=json`;
 
   log.push({ source: src.id, stage: "FETCH", at: new Date().toISOString(), ok: true, message: `GET ${url}` });
   const res = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "GrantWorldIngestion/0.1" } });
@@ -56,7 +56,8 @@ export async function crawlOpenAire(src: SourceDefinition, log: CrawlLog[]): Pro
     const funder = v(p.fundingtree?.funder?.name);
     const jurisdiction = v(p.fundingtree?.funder?.jurisdiction);
     const cost = v(p.totalcost) ?? v(p.fundedamount);
-    const amount = cost ? Number(cost.replace(/[^\d.]/g, "")) : null;
+    const parsed = cost ? Number(cost.replace(/[^\d.]/g, "")) : NaN;
+    const amount = !isNaN(parsed) && parsed > 0 ? parsed : null; // 0 = not published
     const country = jurisdiction && /^[A-Z]{2}$/.test(jurisdiction) && jurisdiction !== "EU" ? jurisdiction : "EU";
 
     records.push(makeRecord({
@@ -72,6 +73,7 @@ export async function crawlOpenAire(src: SourceDefinition, log: CrawlLog[]): Pro
       funding_min: amount != null && !isNaN(amount) ? amount : null,
       funding_max: amount != null && !isNaN(amount) ? amount : null,
       currency: amount != null ? "EUR" : null,
+      funding_format: "award_record",
       published_at: normalizeDate(v(p.startdate)),
       deadline_at: null,
       is_rolling: true, // award record

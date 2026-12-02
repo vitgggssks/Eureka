@@ -1,10 +1,60 @@
 import Link from "next/link";
 import { GrantProgram, GrantCategory } from "@/lib/types";
-import { fmtRange, deadlineLabel, countryName } from "@/lib/format";
+import { fmtMoney, deadlineLabel, countryName } from "@/lib/format";
 import { DemoBadge, TypeBadge } from "./ui";
 
+/** Quick-fit footer shown on every card so a visitor can instantly judge:
+ *  award size per application, sum limits, co-financing, who may apply. */
+function FitStrip({ grant }: { grant: GrantProgram }) {
+  const isAward = grant.funding_format === "award_record";
+  const hasAmount = (v: number | null): v is number => v !== null && v > 0;
+  const min = hasAmount(grant.funding_min) ? grant.funding_min : null;
+  const max = hasAmount(grant.funding_max) ? grant.funding_max : null;
+
+  const amountLabel = isAward ? "Awarded (record)" : "Grant award";
+  let amountValue: string;
+  if (min !== null && max !== null && min !== max) {
+    amountValue = `${fmtMoney(min, grant.currency)} – ${fmtMoney(max, grant.currency)}`;
+  } else if (max !== null) {
+    amountValue = isAward ? fmtMoney(max, grant.currency) : `Up to ${fmtMoney(max, grant.currency)}`;
+  } else if (min !== null) {
+    amountValue = `From ${fmtMoney(min, grant.currency)}`;
+  } else {
+    amountValue = "See official source";
+  }
+  if (min !== null || max !== null) {
+    amountValue += isAward ? " / project" : " / application";
+  }
+
+  const cofin =
+    grant.co_financing_required === true ? { text: "Required ⚠", cls: "text-amber-600 font-medium" } :
+    grant.co_financing_required === false ? { text: "Not required ✓", cls: "text-ok font-medium" } :
+    { text: "—", cls: "text-muted" };
+
+  const who = (grant.legal_entities.length ? grant.legal_entities : grant.target_groups).slice(0, 3).join(", ") || "Any applicant";
+
+  return (
+    <div className="mt-3 pt-3 border-t border-line/80 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs items-baseline">
+      <span className="text-muted shrink-0">💰 {amountLabel}</span>
+      <span className="font-semibold text-ink text-right">{amountValue}</span>
+
+      <span className="text-muted shrink-0">🤝 Co-financing</span>
+      <span className={`text-right ${cofin.cls}`}>{cofin.text}</span>
+
+      <span className="text-muted shrink-0">👥 Can apply</span>
+      <span className="text-ink text-right truncate" title={who}>{who}</span>
+
+      <span className="text-muted shrink-0">🌍 Where</span>
+      <span className="text-muted text-right truncate" title={grant.countries.map(countryName).join(", ")}>
+        {grant.countries.map(countryName).join(", ") || "—"}
+      </span>
+    </div>
+  );
+}
+
 export function GrantCard({ grant, categories }: { grant: GrantProgram; categories: GrantCategory[] }) {
-  const dl = deadlineLabel(grant.deadline_at, grant.is_rolling);
+  const isAward = grant.funding_format === "award_record";
+  const dl = isAward ? { text: "📄 Award record", cls: "badge-muted" } : deadlineLabel(grant.deadline_at, grant.is_rolling);
   const catNames = grant.categories.map((c) => categories.find((x) => x.slug === c)?.name).filter(Boolean) as string[];
   return (
     <Link href={`/grants/${grant.slug}`} className="card card-pad block hover:border-brand transition-colors">
@@ -14,14 +64,11 @@ export function GrantCard({ grant, categories }: { grant: GrantProgram; categori
         <span className={`badge ${dl.cls}`}>{dl.text}</span>
       </div>
       <h3 className="font-semibold text-ink leading-snug mb-1.5">{grant.title}</h3>
-      <p className="text-sm text-muted line-clamp-2 mb-3">{grant.summary}</p>
-      <div className="flex items-center justify-between text-xs text-muted flex-wrap gap-2">
-        <span>🌍 {grant.countries.map(countryName).join(", ") || "—"}</span>
-        <span className="font-semibold text-ink">💰 {fmtRange(grant.funding_min, grant.funding_max, grant.currency)}</span>
-      </div>
+      <p className="text-sm text-muted line-clamp-2 mb-1">{grant.summary}</p>
+      <FitStrip grant={grant} />
       {catNames.length > 0 && (
         <div className="flex gap-1.5 flex-wrap mt-3">
-          {catNames.slice(0, 3).map((c) => <span key={c} className="badge badge-muted">{c}</span>)}
+          {catNames.slice(0, 2).map((c) => <span key={c} className="badge badge-muted">{c}</span>)}
         </div>
       )}
     </Link>

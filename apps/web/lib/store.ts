@@ -16,6 +16,7 @@ import {
   SavedGrant, SourceConfig, Subscription, Tenant, User
 } from "./types";
 import { demoGrants } from "./seed/grants";
+import { ingestedBaseline } from "./seed/ingested";
 import {
   agents, apiKeysSeed, categories, countries, orgsSeed, paymentsSeed, plans, sources,
   subscriptionsSeed, tenants, usersSeed
@@ -47,7 +48,7 @@ export interface DB {
 
 function createDb(): DB {
   return {
-    grants: [...demoGrants],
+    grants: [...ingestedBaseline, ...demoGrants],
     countries,
     categories,
     users: usersSeed.map((u) => ({
@@ -136,23 +137,24 @@ export const dbReady: Promise<void> = (async () => {
     if (counters?.views) Object.assign(db.views, counters.views);
     if (counters?.clicks) Object.assign(db.clicks, counters.clicks);
 
-    /* Bootstrap admin on a fresh database. Real hosted DBs (Neon/Supabase)
-       get exactly one admin; local PGlite dev also gets demo accounts. */
-    if (db.users.length === 0) {
-      const isLocalDev = (process.env.DATABASE_URL || "").startsWith("pglite:");
+    /* Idempotent admin provisioning: every database ends up with exactly
+       one bootstrap admin (password from ADMIN_PASSWORD), regardless of
+       whether users existed before this code shipped. */
+    if (!db.users.some((u) => u.email === "admin@grantworld.io" && u.role === "admin")) {
       const adminPw = process.env.ADMIN_PASSWORD || "admin123";
       const admin = createUser("admin@grantworld.io", "Platform Admin", adminPw, "admin");
       admin.emailVerified = true;
       save("users", admin);
-      if (isLocalDev) {
-        for (const u of usersSeed.filter((x) => x.email !== "admin@grantworld.io")) {
-          const du = createUser(u.email, u.name, u.password, u.role);
-          du.emailVerified = true;
-          save("users", du);
-        }
-        for (const o of orgsSeed) save("orgs", upsertOrg(o.ownerUserId, o));
+      console.log("[gw:pg] ensured bootstrap admin@grantworld.io (ADMIN_PASSWORD)");
+    }
+    const isLocalDev = (process.env.DATABASE_URL || "").startsWith("pglite:");
+    if (isLocalDev && !db.users.some((u) => u.email === "demo@grantworld.io")) {
+      for (const u of usersSeed.filter((x) => x.email !== "admin@grantworld.io")) {
+        const du = createUser(u.email, u.name, u.password, u.role);
+        du.emailVerified = true;
+        save("users", du);
       }
-      console.log(`[gw:pg] bootstrapped admin@grantworld.io (password from ADMIN_PASSWORD${isLocalDev ? " + demo accounts" : ""})`);
+      console.log("[gw:pg] seeded local dev demo accounts");
     }
     console.log(`[gw:pg] hydrated: ${rows.length} rows`);
   } catch (e) {
@@ -517,6 +519,7 @@ export interface IngestInput {
   funding_min?: number | null; funding_max?: number | null; currency?: string | null;
   published_at?: string | null; deadline_at?: string | null; is_rolling?: boolean;
   legal_entities?: string[]; industries?: string[]; target_groups?: string[];
+  funding_format?: string | null;
   extraction_confidence?: number | null;
 }
 
@@ -534,6 +537,7 @@ export function ingestGrants(items: IngestInput[], sourceId: string): { created:
         target_groups: it.target_groups ?? existing.target_groups,
         legal_entities: it.legal_entities ?? existing.legal_entities,
         countries: it.countries?.length ? it.countries : existing.countries,
+        funding_format: it.funding_format ?? existing.funding_format,
         extraction_confidence: it.extraction_confidence ?? existing.extraction_confidence,
         updated_at: nowIso()
       });
@@ -551,7 +555,7 @@ export function ingestGrants(items: IngestInput[], sourceId: string): { created:
         application_url: it.application_url || it.source_url, source_id: it.source_id,
         countries: it.countries || [], regions_states: [], municipalities: [], eligible_applicant_locations: it.countries || [],
         funding_min: it.funding_min ?? null, funding_max: it.funding_max ?? null, currency: it.currency || null,
-        funding_format: "grant", co_financing_required: null,
+        funding_format: it.funding_format || "grant", co_financing_required: null,
         legal_entities: it.legal_entities || [], industries: it.industries || [], nace_codes: [], kved_codes: [],
         company_age_months: null, team_size: null, target_groups: it.target_groups || [], de_minimis: null,
         published_at: it.published_at || today, opens_at: null, deadline_at: it.deadline_at || null,

@@ -17,12 +17,20 @@ export default async function GrantDetailsPage({ params }: { params: { slug: str
   incrementView(grant.slug);
   const user = getUser();
   const saved = user ? isSaved(user.id, grant.id) : false;
-  const dl = deadlineLabel(grant.deadline_at, grant.is_rolling);
+  const isAward = grant.funding_format === "award_record";
+  const dl = isAward ? { text: "📄 Award record — not an open call", cls: "badge-muted" } : deadlineLabel(grant.deadline_at, grant.is_rolling);
   const cats = grant.categories.map((c) => db.categories.find((x) => x.slug === c)).filter(Boolean);
+  const FMT: Record<string, string> = {
+    grant: "Grant (open call)", award_record: "Award record — funded project, not an open call",
+    loan: "Loan", prize: "Prize", equity: "Equity investment", mixed: "Mixed (grant + other)"
+  };
 
   const facts: Array<[string, string]> = [
     ["Funding range", fmtRange(grant.funding_min, grant.funding_max, grant.currency)],
-    ["Funding format", grant.funding_format || "—"],
+    ["Per application", isAward
+      ? `${fmtRange(grant.funding_min, grant.funding_max, grant.currency)} — total awarded per project (register record)`
+      : fmtRange(grant.funding_min, grant.funding_max, grant.currency)],
+    ["Funding format", FMT[grant.funding_format || "grant"] || grant.funding_format || "—"],
     ["Co-financing", grant.co_financing_required === null ? "Not specified" : grant.co_financing_required ? "Required" : "Not required"],
     ["Eligible applicants", grant.legal_entities.join(", ") || "Any"],
     ["Target groups", grant.target_groups.join(", ") || "—"],

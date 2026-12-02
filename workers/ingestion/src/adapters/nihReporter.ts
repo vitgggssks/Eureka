@@ -29,7 +29,7 @@ export async function crawlNihReporter(src: SourceDefinition, log: CrawlLog[]): 
   const limit = src.limit || 20;
   const body = {
     criteria: { fiscal_years: [new Date().getUTCFullYear() - 1, new Date().getUTCFullYear()] },
-    offset: 0,
+    offset: src.offset || 0,
     limit,
     sort_field: "award_amount",
     sort_order: "desc"
@@ -69,6 +69,7 @@ export async function crawlNihReporter(src: SourceDefinition, log: CrawlLog[]): 
       funding_min: p.award_amount ?? null,
       funding_max: p.award_amount ?? null,
       currency: p.award_amount != null ? "USD" : null,
+      funding_format: "award_record",
       published_at: normalizeDate(p.project_start_date ?? p.award_notice_date),
       deadline_at: null, // award record, not an open call
       is_rolling: true,

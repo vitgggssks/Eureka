@@ -23,8 +23,8 @@ interface GtrProject {
 
 export async function crawlUkGtr(src: SourceDefinition, log: CrawlLog[]): Promise<GrantRecord[]> {
   const limit = src.limit || 15;
-  const q = encodeURIComponent(src.categories?.[0] ? "research" : "research");
-  const url = `${src.url}?q=${q}&max=${limit}&page=1`;
+  const q = encodeURIComponent(src.keyword || "research");
+  const url = `${src.url}?q=${q}&max=${limit}&page=${src.page || 1}`;
 
   log.push({ source: src.id, stage: "FETCH", at: new Date().toISOString(), ok: true, message: `GET ${url}` });
   const res = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "GrantWorldIngestion/0.1" } });
@@ -50,6 +50,7 @@ export async function crawlUkGtr(src: SourceDefinition, log: CrawlLog[]): Promis
       funding_min: null, // amount lives on the linked fund record; not invented
       funding_max: null,
       currency: p.grantCategory ? "GBP" : null,
+      funding_format: "award_record",
       published_at: normalizeDate(String(p.start ?? "") || null),
       deadline_at: null,
       is_rolling: true, // award record, not an open call

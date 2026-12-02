@@ -69,6 +69,7 @@ export function makeRecord(partial: Partial<GrantRecord> & { title: string; sour
     funding_min: partial.funding_min ?? null,
     funding_max: partial.funding_max ?? null,
     currency: partial.currency ?? null,
+    funding_format: partial.funding_format ?? "grant",
     published_at: partial.published_at ?? null,
     deadline_at: partial.deadline_at ?? null,
     is_rolling: partial.is_rolling ?? (partial.deadline_at ? false : true),

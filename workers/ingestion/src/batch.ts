@@ -1,0 +1,128 @@
+import { writeFileSync } from "fs";
+import { SourceDefinition, GrantRecord } from "./types";
+import { runSource, PublishTarget } from "./pipeline";
+
+/* ============================================================
+   BATCH COLLECTOR — fills the database with diverse grants.
+   Rotates topic keywords per source, dedupes globally by URL,
+   then either publishes to the platform or dumps normalized
+   records to JSON (for baseline seeding).
+
+   Usage:
+     npx tsx src/batch.ts --endpoint URL --token TOK          # publish
+     npx tsx src/batch.ts --dump /tmp/batch.json [--cap N]    # collect only
+   ============================================================ */
+
+const TOPICS = [
+  "renewable energy", "public health", "climate change", "artificial intelligence",
+  "education", "sustainable agriculture", "water management", "vaccines"
+];
+
+function baseSources(): Array<SourceDefinition & { topicPlan: Array<Partial<SourceDefinition>> }> {
+  return [
+    {
+      id: "nih-reporter",
+      name: "NIH RePORTER (US research awards)",
+      adapter: "nihReporter",
+      url: "https://api.reporter.nih.gov/v2/projects/search",
+      country: "US", language: "en", grantType: "state",
+      categories: ["research", "health"],
+      enabled: true, requiresVerification: false,
+      limit: 25,
+      topicPlan: [
+        { offset: 0 }, { offset: 25 }, { offset: 50 }, { offset: 75 }
+      ]
+    },
+    {
+      id: "uk-gtr",
+      name: "UK Gateway to Research (UKRI grants)",
+      adapter: "ukGtr",
+      url: "https://gtr.ukri.org/gtr/api/projects",
+      country: "GB", language: "en", grantType: "state",
+      categories: ["research"],
+      enabled: true, requiresVerification: false,
+      limit: 10,
+      topicPlan: TOPICS.map((keyword, i) => ({ keyword, page: (i % 2) + 1 }))
+    },
+    {
+      id: "openaire",
+      name: "OpenAIRE (EU & national funded projects)",
+      adapter: "openAire",
+      url: "https://api.openaire.eu/search/projects",
+      country: "EU", language: "en", grantType: "international",
+      categories: ["research", "international"],
+      enabled: true, requiresVerification: false,
+      limit: 10,
+      topicPlan: TOPICS.map((keyword, i) => ({ keyword, page: (i % 3) + 1 }))
+    }
+  ];
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const arg = (n: string) => {
+    const i = args.indexOf(n);
+    return i >= 0 ? args[i + 1] : undefined;
+  };
+  const endpoint = arg("--endpoint");
+  const token = arg("--token");
+  const dumpPath = arg("--dump");
+  const cap = Number(arg("--cap") || 300);
+
+  const target: PublishTarget | undefined = endpoint && token ? { endpoint, token } : undefined;
+  console.log(`GRANTWORLD batch collector — ${target ? `publishing to ${endpoint}` : dumpPath ? `dumping to ${dumpPath}` : "dry run"}\n`);
+
+  const seen = new Set<string>();
+  const all: GrantRecord[] = [];
+  const perSource: Record<string, number> = {};
+
+  for (const src of baseSources()) {
+    let srcCount = 0;
+    for (const patch of src.topicPlan) {
+      if (all.length >= cap) break;
+      const run: SourceDefinition = { ...src, ...patch, limit: Math.min(src.limit || 10, cap - all.length) };
+      const res = await runSource(run, undefined); // collect first, dedupe globally
+      if (!res.ok) {
+        console.error(`  ✗ ${run.id} [${JSON.stringify(patch)}]: ${res.error}`);
+        continue;
+      }
+      let fresh = 0;
+      for (const r of res.records) {
+        if (seen.has(r.source_url) || all.length >= cap) continue;
+        seen.add(r.source_url);
+        all.push(r);
+        fresh++;
+      }
+      srcCount += fresh;
+      process.stdout.write(`  ${src.id} ${JSON.stringify(patch)} → +${fresh}\n`);
+    }
+    perSource[src.id] = srcCount;
+  }
+
+  console.log(`\nTotal unique records: ${all.length}`);
+  console.log("Per source:", perSource);
+
+  if (dumpPath) {
+    writeFileSync(dumpPath, JSON.stringify({ generated_at: new Date().toISOString(), records: all }, null, 1));
+    console.log(`Dumped → ${dumpPath}`);
+  }
+  if (target && all.length > 0) {
+    // publish grouped by source (source stats stay accurate per source)
+    const bySource = new Map<string, GrantRecord[]>();
+    for (const r of all) bySource.set(r.source_id, [...(bySource.get(r.source_id) || []), r]);
+    for (const [sourceId, items] of bySource) {
+      for (let i = 0; i < items.length; i += 40) {
+        const chunk = items.slice(i, i + 40);
+        const res = await fetch(target.endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${target.token}` },
+          body: JSON.stringify({ source_id: sourceId, items: chunk })
+        });
+        const txt = await res.text();
+        console.log(`Publish ${sourceId} ${i}-${i + chunk.length}: ${res.status} ${txt.slice(0, 60)}`);
+      }
+    }
+  }
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
