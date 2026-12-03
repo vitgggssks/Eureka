@@ -1,6 +1,8 @@
 import { writeFileSync } from "fs";
 import { SourceDefinition, GrantRecord } from "./types";
 import { runSource, PublishTarget } from "./pipeline";
+import { GLOBAL_SOURCES, sourcesByRegion } from "./adapters/globalRegistry";
+import { crawlGlobalRegion } from "./adapters/globalScraper";
 
 /* ============================================================
    BATCH COLLECTOR — fills the database with diverse grants.
@@ -161,6 +163,45 @@ async function main() {
       process.stdout.write(`  ${src.id} ${JSON.stringify(patch)} → +${fresh}\n`);
     }
     perSource[src.id] = srcCount;
+  }
+
+  // ============================================================
+  // GLOBAL PARALLEL CRAWL — official sources across 200+ countries
+  // Crawls government portals, national foundations, EU programs
+  // in parallel by region (not commercial aggregators).
+  // ============================================================
+  if (all.length < cap) {
+    console.log(`\n--- Global parallel crawl (${GLOBAL_SOURCES.length} sources, ${Object.keys(sourcesByRegion()).length} regions) ---`);
+    const regionGroups = sourcesByRegion();
+    const globalResults: GrantRecord[] = [];
+
+    const regionPromises = Object.entries(regionGroups).map(async ([region, sources]) => {
+      console.log(`  Region ${region}: ${sources.length} sources`);
+      const found = await crawlGlobalRegion(
+        sources,
+        (msg) => console.log(msg),
+        Math.min(30, cap - all.length - globalResults.length),
+        5 // concurrency per region
+      );
+      return found;
+    });
+
+    const allRegionResults = await Promise.all(regionPromises);
+    for (const regionResults of allRegionResults) {
+      for (const r of regionResults) {
+        if (seen.has(r.source_url) || all.length >= cap) continue;
+        seen.add(r.source_url);
+        all.push(r);
+        globalResults.push(r);
+      }
+    }
+
+    // Per-source counts for global sources
+    for (const src of GLOBAL_SOURCES) {
+      const cnt = globalResults.filter((r) => r.source_id === src.id).length;
+      if (cnt > 0) perSource[src.id] = cnt;
+    }
+    console.log(`Global crawl: ${globalResults.length} grants from ${GLOBAL_SOURCES.length} sources`);
   }
 
   console.log(`\nTotal unique records: ${all.length}`);
