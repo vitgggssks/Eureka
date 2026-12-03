@@ -154,15 +154,61 @@ function extractGrantDetail(html: string, url: string): Partial<CrawledGrant> {
     const dMatch2 = text.match(/(?:apply by|deadline|closing)[:\s]*(\d{1,2}[.\-/]\d{1,2}[.\-/]\d{2,4})/i);
     if (dMatch2) deadline = parseDateFlexible(dMatch2[1]);
   }
-  // Amount
+  // Amount — extract from title first (titles usually contain "up to €X" or "$X"),
+  // then from the main body. Filter out small amounts (<100) which are sidebar noise.
   let amount: number | null = null;
-  const amtMatch = text.match(/(?:up to|€|\$|uah|usd|eur|стипендія|гранти?)\s*[:\s]*([^\n]{5,60})/i);
-  if (amtMatch) {
-    amount = parseAmount(amtMatch[1]);
+  let detectedCurrency: string = "USD";
+
+  function tryExtractAmount(source: string): boolean {
+    // Pattern: currency symbol + amount, optionally preceded by "up to"
+    const patterns: Array<[RegExp, string]> = [
+      [/(?:up to\s*)?€\s*([\d][\d.,]*)/i, "EUR"],
+      [/(?:up to\s*)?\$\s*([\d][\d.,]*)/i, "USD"],
+      [/(?:up to\s*)?C\$\s*([\d][\d.,]*)/i, "CAD"],
+      [/(?:up to\s*)?£\s*([\d][\d.,]*)/i, "GBP"],
+      [/(?:up to\s*)?(?:uah|usd|eur|cad|gbp)\s*([\d][\d.,]*)/i, "auto"],
+    ];
+    for (const [pat, cur] of patterns) {
+      const m = source.match(pat);
+      if (m) {
+        const num = parseFloat(m[1].replace(/[^0-9.]/g, "").replace(/,/g, ""));
+        if (num >= 100) {
+          amount = num;
+          if (cur === "auto") {
+            const ctx = m[0].toLowerCase();
+            if (ctx.includes("uah")) detectedCurrency = "UAH";
+            else if (ctx.includes("cad") || ctx.includes("c$")) detectedCurrency = "CAD";
+            else if (ctx.includes("gbp") || ctx.includes("£")) detectedCurrency = "GBP";
+            else if (ctx.includes("eur") || ctx.includes("€")) detectedCurrency = "EUR";
+            else detectedCurrency = "USD";
+          } else {
+            detectedCurrency = cur;
+          }
+          return true;
+        }
+      }
+    }
+    return false;
   }
-  if (!amount) {
-    const amt2 = text.match(/([\d.,]+)\s*(?:€|\$|uah|usd|eur)\b/i);
-    if (amt2) amount = parseAmount(amt2[0]);
+
+  // 1. Try title (most reliable — contains "up to €500,000" or "$20,000")
+  let titleText = "";
+  const titleMatchForAmt = html.match(/<title>([^<]+)<\/title>/i);
+  if (titleMatchForAmt) {
+    titleText = titleMatchForAmt[1].replace(/– GetGrant$/, "").replace(/ – GetGrant$/, "").trim();
+  }
+  if (!tryExtractAmount(titleText)) {
+    // 2. Try first 500 chars of body text (the summary area with "up to X")
+    if (!tryExtractAmount(text.slice(0, 800))) {
+      // 3. Try the full text
+      tryExtractAmount(text);
+    }
+  }
+
+  // Convert to USD for storage
+  if (amount) {
+    const rate = detectedCurrency === "UAH" ? 0.027 : detectedCurrency === "CAD" ? 0.73 : detectedCurrency === "GBP" ? 1.27 : detectedCurrency === "EUR" ? 1.09 : 1;
+    amount = Math.round(amount * rate);
   }
 
   // Title from <title> tag
@@ -172,17 +218,27 @@ function extractGrantDetail(html: string, url: string): Partial<CrawledGrant> {
     title = titleMatch[1].replace(/– GetGrant$/, "").replace(/ – GetGrant$/, "").trim();
   }
 
-  // Country / funder
+  // Country — prioritize Ukraine if mentioned (these are grants for Ukrainian applicants),
+  // then check funder/country from the page metadata, not the sidebar.
   let country = "";
-  const countryPatterns = [
-    "European Union", "United States", "United Kingdom", "Ukraine",
-    "Germany", "Netherlands", "Switzerland", "Austria", "Poland",
-  ];
-  for (const c of countryPatterns) {
-    if (lower.includes(c.toLowerCase())) {
-      country = c;
-      break;
-    }
+  if (/ukraine|україн|ukrainian/i.test(text)) {
+    country = "UA";
+  } else if (/united states|\bus\b/i.test(text) && !/european union/i.test(text)) {
+    country = "US";
+  } else if (/united kingdom|\buk\b/i.test(text) && !/european union/i.test(text)) {
+    country = "GB";
+  } else if (/european union|\beu\b/i.test(text)) {
+    country = "EU";
+  } else if (/germany/i.test(text)) {
+    country = "DE";
+  } else if (/netherlands/i.test(text)) {
+    country = "NL";
+  } else if (/switzerland/i.test(text)) {
+    country = "CH";
+  } else if (/austria/i.test(text)) {
+    country = "AT";
+  } else if (/poland/i.test(text)) {
+    country = "PL";
   }
 
   // Summary — first meaningful paragraph
@@ -207,7 +263,7 @@ function extractGrantDetail(html: string, url: string): Partial<CrawledGrant> {
     full_description: fullDesc,
     funding_min: amount,
     funding_max: amount,
-    currency: amount ? (lower.includes("uah") ? "UAH" : lower.includes("eur") ? "EUR" : "USD") : null,
+    currency: amount ? detectedCurrency : null,
     deadline_at: deadline,
     is_rolling: isRolling,
     source_url: url,

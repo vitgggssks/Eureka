@@ -1,28 +1,33 @@
 import Link from "next/link";
 import { GrantProgram, GrantCategory } from "@/lib/types";
 import { fmtMoney, deadlineLabel, countryName } from "@/lib/format";
+import { convertCurrency } from "@/lib/store";
 import { DemoBadge, TypeBadge } from "./ui";
 
 /** Quick-fit footer shown on every card so a visitor can instantly judge:
  *  award size per application, sum limits, co-financing, who may apply. */
-function FitStrip({ grant }: { grant: GrantProgram }) {
+function FitStrip({ grant, displayCur }: { grant: GrantProgram; displayCur: string }) {
   const isAward = grant.funding_format === "award_record";
   const hasAmount = (v: number | null): v is number => v !== null && v > 0;
   const min = hasAmount(grant.funding_min) ? grant.funding_min : null;
   const max = hasAmount(grant.funding_max) ? grant.funding_max : null;
 
+  // Convert amounts to the display currency
+  const minConv = min !== null ? convertCurrency(min, grant.currency, displayCur) : null;
+  const maxConv = max !== null ? convertCurrency(max, grant.currency, displayCur) : null;
+
   const amountLabel = isAward ? "Awarded (record)" : "Grant award";
   let amountValue: string;
-  if (min !== null && max !== null && min !== max) {
-    amountValue = `${fmtMoney(min, grant.currency)} – ${fmtMoney(max, grant.currency)}`;
-  } else if (max !== null) {
-    amountValue = isAward ? fmtMoney(max, grant.currency) : `Up to ${fmtMoney(max, grant.currency)}`;
-  } else if (min !== null) {
-    amountValue = `From ${fmtMoney(min, grant.currency)}`;
+  if (minConv !== null && maxConv !== null && minConv !== maxConv) {
+    amountValue = `${fmtMoney(minConv, displayCur)} – ${fmtMoney(maxConv, displayCur)}`;
+  } else if (maxConv !== null) {
+    amountValue = isAward ? fmtMoney(maxConv, displayCur) : `Up to ${fmtMoney(maxConv, displayCur)}`;
+  } else if (minConv !== null) {
+    amountValue = `From ${fmtMoney(minConv, displayCur)}`;
   } else {
     amountValue = "See official source";
   }
-  if (min !== null || max !== null) {
+  if (minConv !== null || maxConv !== null) {
     amountValue += isAward ? " / project" : " / application";
   }
 
@@ -52,7 +57,7 @@ function FitStrip({ grant }: { grant: GrantProgram }) {
   );
 }
 
-export function GrantCard({ grant, categories }: { grant: GrantProgram; categories: GrantCategory[] }) {
+export function GrantCard({ grant, categories, displayCur = "USD" }: { grant: GrantProgram; categories: GrantCategory[]; displayCur?: string }) {
   const isAward = grant.funding_format === "award_record";
   const dl = isAward ? { text: "📄 Award record", cls: "badge-muted" } : deadlineLabel(grant.deadline_at, grant.is_rolling);
   const catNames = grant.categories.map((c) => categories.find((x) => x.slug === c)?.name).filter(Boolean) as string[];
@@ -65,7 +70,7 @@ export function GrantCard({ grant, categories }: { grant: GrantProgram; categori
       </div>
       <h3 className="font-semibold text-ink leading-snug mb-1.5">{grant.title}</h3>
       <p className="text-sm text-muted line-clamp-2 mb-1">{grant.summary}</p>
-      <FitStrip grant={grant} />
+      <FitStrip grant={grant} displayCur={displayCur} />
       {catNames.length > 0 && (
         <div className="flex gap-1.5 flex-wrap mt-3">
           {catNames.slice(0, 2).map((c) => <span key={c} className="badge badge-muted">{c}</span>)}

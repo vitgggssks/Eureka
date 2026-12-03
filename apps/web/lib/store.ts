@@ -317,11 +317,30 @@ export interface PlatformStats {
 }
 
 /** Approximate FX to USD for aggregate display only (single rates, not live market). */
-export const FX_TO_USD: Record<string, number> = { USD: 1, EUR: 1.09, GBP: 1.27 };
+export const FX_TO_USD: Record<string, number> = {
+  USD: 1, EUR: 1.09, GBP: 1.27, AUD: 0.66, CAD: 0.73, UAH: 0.027, CHF: 1.13, CZK: 0.047,
+};
 
 function bestAmountUsd(gr: GrantProgram): number {
   const amt = (gr.funding_max && gr.funding_max > 0 ? gr.funding_max : gr.funding_min && gr.funding_min > 0 ? gr.funding_min : 0);
   return amt > 0 ? amt * (FX_TO_USD[(gr.currency || "USD").toUpperCase()] ?? 1) : 0;
+}
+
+/** Convert an amount from one currency to another via USD. */
+export function convertCurrency(amount: number, fromCur: string | null, toCur: string | null): number {
+  if (!amount) return 0;
+  const from = (fromCur || "USD").toUpperCase();
+  const to = (toCur || "USD").toUpperCase();
+  if (from === to) return amount;
+  const fromRate = FX_TO_USD[from] ?? 1;
+  const toRate = FX_TO_USD[to] ?? 1;
+  return (amount * fromRate) / toRate;
+}
+
+/** Get the display currency symbol for a currency code. */
+export function currencySymbol(cur: string | null | undefined): string {
+  const c = (cur || "USD").toUpperCase();
+  return c === "USD" ? "$" : c === "EUR" ? "€" : c === "GBP" ? "£" : c === "UAH" ? "₴" : c === "AUD" ? "A$" : c === "CAD" ? "C$" : c === "CHF" ? "CHF" : c === "CZK" ? "Kč" : `${c} `;
 }
 
 export function platformStats(): PlatformStats {

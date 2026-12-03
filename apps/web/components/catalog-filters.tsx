@@ -3,6 +3,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Country, GrantCategory } from "@/lib/types";
 import { countryName } from "@/lib/format";
 
+const CURRENCIES = ["USD", "EUR", "UAH", "GBP", "CAD", "AUD", "CHF"];
+const CURRENCY_LABELS: Record<string, string> = {
+  USD: "US Dollar ($)", EUR: "Euro (€)", UAH: "Ukrainian Hryvnia (₴)",
+  GBP: "British Pound (£)", CAD: "Canadian Dollar (C$)", AUD: "Australian Dollar (A$)", CHF: "Swiss Franc (CHF)",
+};
+
 export function CatalogFilters({ countries, categories }: { countries: Country[]; categories: GrantCategory[] }) {
   const sp = useSearchParams();
   const router = useRouter();
@@ -46,13 +52,19 @@ export function CatalogFilters({ countries, categories }: { countries: Country[]
           {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
       </div>
+      <div>
+        <label className="label">Display currency</label>
+        <select value={sp.get("cur") || "USD"} onChange={(e) => set("cur", e.target.value)} className="select">
+          {CURRENCIES.map((c) => <option key={c} value={c}>{CURRENCY_LABELS[c]}</option>)}
+        </select>
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="label">Min €</label>
+          <label className="label">Min amount</label>
           <input defaultValue={sp.get("min") || ""} inputMode="numeric" className="input" onBlur={(e) => set("min", e.target.value)} />
         </div>
         <div>
-          <label className="label">Max €</label>
+          <label className="label">Max amount</label>
           <input defaultValue={sp.get("max") || ""} inputMode="numeric" className="input" onBlur={(e) => set("max", e.target.value)} />
         </div>
       </div>

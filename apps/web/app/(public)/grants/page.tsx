@@ -27,6 +27,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
     limit: 12
   };
   const res = searchGrants(opts);
+  const displayCur = (one(searchParams.cur) || "USD").toUpperCase();
 
   function makeHref(page: number): string {
     const p = new URLSearchParams();
@@ -43,6 +44,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
       <h1 className="h-section">Global Grants Catalog</h1>
       <p className="sub-section mb-6">
         {res.total} programs found{opts.country ? ` in ${opts.country}` : ""}{opts.category ? ` · category “${opts.category}”` : ""}.
+        All amounts shown in <strong>{displayCur}</strong>.
         Records marked <span className="badge badge-demo">Demo</span> are sample data — real records enter via the ingestion pipeline or verified partner submissions.
       </p>
       <div className="grid lg:grid-cols-[280px_1fr] gap-6 items-start">
@@ -53,7 +55,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: SP }
           ) : (
             <>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {res.items.map((gr) => <GrantCard key={gr.id} grant={gr} categories={db.categories} />)}
+                {res.items.map((gr) => <GrantCard key={gr.id} grant={gr} categories={db.categories} displayCur={displayCur} />)}
               </div>
               <Pagination page={res.page} pages={res.pages} makeHref={makeHref} />
             </>
