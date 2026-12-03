@@ -1,22 +1,13 @@
 {
-  "name": "grantworld-platform",
-  "version": "0.1.0",
-  "private": true,
-  "description": "GRANTWORLD — global grant aggregator SaaS platform. One Platform. All Funding Opportunities.",
-  "workspaces": [
-    "apps/web",
-    "apps/api",
-    "workers/ingestion"
-  ],
+  "name": "eureka",
+  "version": "4.12.2",
+  "description": "Eureka — Global Discovery AI: Cloud Infrastructure, SaaS Platform & Enterprise Management (Cloud Control Center)",
+  "main": "server.js",
   "scripts": {
-    "dev:web": "npm run dev -w apps/web",
-    "build:web": "npm run build -w apps/web",
-    "start:web": "npm run start -w apps/web",
-    "dev:api": "npm run start:dev -w apps/api",
-    "seed:api": "npm run seed -w apps/api",
-    "crawl": "npm run crawl -w workers/ingestion"
+    "start": "node server.js"
   },
   "engines": {
-    "node": ">=18.17"
-  }
+    "node": "22.x"
+  },
+  "private": true
 }
