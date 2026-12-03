@@ -120,6 +120,28 @@ function baseSources(): Array<SourceDefinition & { topicPlan: Array<Partial<Sour
       enabled: true, requiresVerification: false,
       limit: 100,
       topicPlan: [{}] // one pass: sitemap + all category pages + detail pages
+    },
+    {
+      id: "cordis",
+      name: "CORDIS (EU Horizon Europe project database, keyless API)",
+      adapter: "cordis",
+      url: "https://cordis.europa.eu/api/search/results",
+      country: "EU", language: "en", grantType: "international",
+      categories: ["eu", "research"],
+      enabled: true, requiresVerification: false,
+      limit: 200,
+      topicPlan: [{}] // one pass: top 200 Horizon Europe projects
+    },
+    {
+      id: "eu-sedia",
+      name: "EU SEDIA (Funding & Tenders Portal open calls, keyless API)",
+      adapter: "eu-sedia",
+      url: "https://api.tech.ec.europa.eu/search-api/prod/rest/search?apiKey=SEDIA",
+      country: "EU", language: "en", grantType: "international",
+      categories: ["eu"],
+      enabled: true, requiresVerification: false,
+      limit: 100,
+      topicPlan: [{}] // one pass: open calls from EU portal
     }
   ];
 }

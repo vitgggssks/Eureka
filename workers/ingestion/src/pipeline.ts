@@ -6,6 +6,8 @@ import { crawlArcAustralia } from "./adapters/arcAustralia";
 import { crawlGrantsGov } from "./adapters/grantsGov";
 import { crawlUsaspending } from "./adapters/usaspending";
 import { crawlGetGrant } from "./adapters/getgrant";
+import { crawlCordis } from "./adapters/cordis";
+import { crawlEuSedia } from "./adapters/euSedia";
 import { crawlGlobalSource } from "./adapters/globalScraper";
 import type { GlobalSource } from "./adapters/globalRegistry";
 import { crawlRss } from "./adapters/rss";
@@ -54,6 +56,8 @@ export async function runSource(src: SourceDefinition, target?: PublishTarget): 
       case "grantsGov": records = await crawlGrantsGov(src, logs); break;
       case "usaspending": records = await crawlUsaspending(src, logs); break;
       case "getgrant": records = await crawlGetGrant(src, logs); break;
+      case "cordis": records = await crawlCordis({ limit: src.limit || 200, onProgress: (m) => logs.push({ source: src.id, stage: "FETCH", at: new Date().toISOString(), ok: true, message: m }) }); break;
+      case "eu-sedia": records = await crawlEuSedia({ limit: src.limit || 200, onProgress: (m) => logs.push({ source: src.id, stage: "FETCH", at: new Date().toISOString(), ok: true, message: m }) }); break;
       case "global": {
         const gs: GlobalSource = {
           id: src.id, name: src.name, url: src.url, adapter: "html",
